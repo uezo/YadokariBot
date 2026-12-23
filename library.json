@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/platformio/platformio-core/develop/platformio/assets/schema/library.json",
+  "name": "YadokariBot",
+  "version": "0.1.0",
+  "description": "Firmware library for YadokariBot, a tiny open-source hermit crab robot that wears a paper cup as its shell.",
+  "keywords": [
+    "robot",
+    "yadokari",
+    "hermit-crab",
+    "m5stack",
+    "atoms3",
+    "esp32",
+    "servo"
+  ],
+  "authors": [
+    {
+      "name": "uezo",
+      "maintainer": true
+    }
+  ],
+  "license": "Apache-2.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "headers": "YadokariBot.h",
+  "dependencies": {
+    "m5stack/M5Unified": "^0.2.29",
+    "m5stack/M5GFX": "^0.3.1",
+    "h2zero/NimBLE-Arduino": "^2.6.0",
+    "bblanchon/ArduinoJson": "^7.0.0",
+    "links2004/WebSockets": "*"
+  },
+  "export": {
+    "include": [
+      "library.json",
+      "README.md",
+      "README_ja.md",
+      "docs/power.md",
+      "docs/power_ja.md",
+      "LICENSE",
+      "NOTICE",
+      "src/**/*.h",
+      "src/**/*.cpp",
+      "tools/yadokari_deck/index.html",
+      "examples/firmware/platformio.ini",
+      "examples/firmware/src/main.cpp",
+      "examples/firmware/src/SerialCommands.h",
+      "examples/firmware/src/HeldIdleBehavior.h",
+      "examples/firmware/src/LegCalibration.h",
+      "examples/firmware/src/LedPattern.h",
+      "examples/firmware/src/LedStrip.h",
+      "examples/firmware/src/LedStrip.cpp",
+      "examples/firmware/src/secrets.h.example"
+    ]
+  },
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "flags": [
+      "-std=gnu++17"
+    ],
+    "unflags": [
+      "-std=gnu++11"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+aiavatar @ git+https://github.com/uezo/aiavatarkit.git@main
+fastapi==0.168.0
+uvicorn==0.56.0
+python-dotenv==1.2.4
+tzdata; sys_platform == "win32"
+# Kanji readings for Morse tones.
+pykakasi==2.3.0

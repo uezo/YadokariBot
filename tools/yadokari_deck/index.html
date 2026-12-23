@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090b" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>YadokariDeck | YadokariBot BLE Controller</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #08090b;
+      --panel: #141619;
+      --line: #34363a;
+      --text: #f4f4f6;
+      --dim: #a5a9b1;
+      --accent: #ff682e;
+      --cyan: #54dcff;
+      --direction: #b79aff;
+      --gesture: #ff884a;
+      --rest: var(--cyan);
+      --pending: #ffcd73;
+      --danger: #ff5056;
+      --ok: #61f0a4;
+      --gap: clamp(10px, 1.65vh, 22px);
+      --pad: clamp(14px, 1.5vw, 32px);
+      --inner: clamp(7px, 1.1vh, 14px);
+      --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+      --key: linear-gradient(#292c31,#1c1e22);
+      --edge: inset 0 1px #ffffff14, inset 0 -3px #0005, 0 2px 3px #0009;
+      font: 500 clamp(13px, 1vw, 18px)/1.4 system-ui, sans-serif;
+      background: var(--base); color: var(--text);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body,h2,fieldset,button,input,select,dialog { margin: 0; padding: 0; border: 0; }
+    body { user-select: none; -webkit-user-select: none; }
+    button,select,input { font: inherit; color: inherit; border-radius: 0; }
+    button,select,summary { cursor: pointer; touch-action: manipulation; }
+    button,select {
+      display: flex; gap: .55em; align-items: center; justify-content: center;
+      background: var(--key); font-weight: 650; border: 1px solid #3b3e43;
+      box-shadow: var(--edge); transition: filter 90ms, border-color 90ms;
+    }
+    button:disabled, input:disabled { cursor: default; }
+    button:disabled { color: #b4b7bf; }
+    @media (hover:hover) {
+      button:enabled:hover,select:hover { filter: brightness(1.25); border-color: #666a71; }
+      summary:hover { background: #222529; }
+    }
+    button:enabled:active { transform: translateY(1px); box-shadow: inset 0 2px 4px #0007; }
+    :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    svg { width: 1.4em; height: 1.4em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; stroke-linejoin: miter; }
+    #app { display: flex; flex-direction: column; padding: 0 var(--gap) var(--gap); height: 100vh; height: 100dvh; min-height: 510px; }
+    header,.brand,.links,.links span,h2,.telemetry,.telemetry div,.volume-readout,.drawer-head,.option,summary { display: flex; align-items: center; }
+    header { gap: var(--gap); padding: var(--gap) .25em; }
+    .brand { font: italic 950 clamp(24px, 2.15vw, 42px)/1.18 "Helvetica Neue",Arial,sans-serif; letter-spacing: -.06em; gap: .38em; margin-right: auto; }
+    .brand svg { width: 1.5em; height: 1.12em; stroke: none; fill: currentColor; color: var(--accent); }
+    .brand em { color: var(--accent); }
+    .links { gap: 1.5em; padding-right: 1.5em; border-right: 1px solid var(--line); }
+    .links > span { gap: .6em; color: #c6c8cd; font: 650 .92em var(--mono); }
+    i { display: inline-block; width: 11px; height: 6px; background: #43464d; box-shadow: 0 0 0 2px #020304; }
+    i.connected, i[data-tone=ok] { background: var(--ok); box-shadow: 0 0 8px #61f0a488; }
+    i[data-tone=wait] { background: var(--pending); }
+    i[data-tone=error] { background: var(--danger); }
+    header button,#closeSettings { height: clamp(38px, 5.2vh, 54px); }
+    #openSettings,#closeSettings { aspect-ratio: 1; }
+    #connectBtn { background: var(--accent); border: 0; color: #100a06; padding: 0 1.45em; font-weight: 800; }
+    #connectBtn.connected { background: #22130f; border: 1px solid var(--accent); color: #ff814c; }
+    #btWarn { display: none; margin-bottom: var(--gap); color: #ffd086; text-align: center; }
+    a { color: var(--accent); }
+    #tabs { display: none; }
+    .deck,.left,.middle,.right,section,#ledControls,.actions,.motion-grid,.face-grid,.led-presets,#ledPalette,#ledPixels,.talk {
+      display: grid; gap: var(--inner); min-height: 0; min-width: 0;
+    }
+    .deck,.left,.middle,.right { gap: 5px; }
+    .deck { flex: 1; grid-template-columns: 1fr 1.06fr 1fr; grid-template-rows: 100%; }
+    .left { grid-template-rows: 1fr clamp(52px, 9vh, 108px); }
+    .middle { grid-template-rows: 42fr 58fr; }
+    .right { grid-template-rows: 63fr 37fr; }
+    section {
+      padding: var(--pad); background: linear-gradient(120deg,#191b1e 0%,var(--panel) 60%,#101115);
+      border: 1px solid #303237; box-shadow: inset 0 1px #ffffff0c;
+      grid-template-rows: auto 1fr; gap: var(--gap);
+    }
+    h2 { gap: .6em; font-size: 1.1rem; font-weight: 750; letter-spacing: .04em; }
+    h2 svg { color: var(--accent); width: 1.22em; height: 1.22em; }
+    section h2::before {
+      content: ""; flex: none; width: 12px; height: 1em; transform: skew(-17deg);
+      background: repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 7px);
+    }
+    h2 .legend { font: bold .72em var(--mono); color: #9297a0; letter-spacing: .13em; }
+    :lang(en) > .legend { display: none; }
+    small { margin-left: auto; color: var(--dim); font: 600 .76em var(--mono); letter-spacing: normal; }
+    .keys { display: flex; gap: .3em; }
+    kbd { display: inline-block; padding: .15em .42em; border: 1px solid #505359; font: 600 12px/1.3 var(--mono); }
+
+    /* Jog wheel. Only the circular mechanism uses a radius. */
+    #drive { grid-template-rows: auto minmax(0,1fr) auto; }
+    .pad { display: grid; place-items: center; min-height: 0; container-type: size; }
+    #stickZone {
+      position: relative; display: grid; place-items: center; width: min(99cqw,99cqh);
+      aspect-ratio: 1; border-radius: 50%; background: #090a0c;
+      box-shadow: 0 0 0 2px #020305, 0 1px 0 3px #ffffff19, inset 0 4px 9px #000;
+      touch-action: none; -webkit-touch-callout: none; cursor: grab;
+    }
+    #stickZone * { pointer-events: none; position: absolute; }
+    .ticks,.track,.track::before,.track::after,#stickKnob,#stickKnob b { border-radius: 50%; }
+    .ticks {
+      inset: 2%;
+      background: repeating-conic-gradient(#fff 0deg .72deg,transparent .72deg 15deg),
+                  repeating-conic-gradient(#767b82 0deg .36deg,transparent .36deg 3deg);
+      -webkit-mask: radial-gradient(closest-side,transparent 94%,black 94.7%);
+      mask: radial-gradient(closest-side,transparent 94%,black 94.7%);
+    }
+    .track {
+      inset: 6.6%; border: 1px solid #000; box-shadow: 0 0 0 2px var(--direction),0 0 13px #9864ff60,0 5px 11px #000;
+      background: repeating-conic-gradient(#0005 0deg .5deg,#ffffff0a .55deg 1deg),
+        conic-gradient(from -8deg,#34383e,#898e96 13%,#2e3034 23%,#15171a 38%,#555960 52%,#1a1c20 68%,#787c81 87%,#34383e);
+    }
+    .track::before,.track::after { content: ""; position: absolute; }
+    .track::before {
+      inset: 5%; border: 2px solid #08090a; box-shadow: 0 0 0 1px #ffffff33, inset 0 0 14px #000;
+      background: repeating-radial-gradient(closest-side,#08090a88 0 1px,transparent 1.5px 4px),
+        conic-gradient(from 10deg,#111317,#292b2f,#121316,#16181b,#0c0d10,#26292d,#101114,#1a1b1f,#111317);
+    }
+    .track::after {
+      inset: 19%; border: 1px solid #ffffff21;
+      background: repeating-radial-gradient(closest-side,transparent 0 32%,#ffffff26 32.5%,transparent 33.33%),
+        linear-gradient(90deg,transparent 49.6%,#ffffff35 50%,transparent 50.4%),
+        linear-gradient(transparent 49.6%,#ffffff35 50%,transparent 50.4%),#0f1114;
+    }
+    .arrows { inset: 0; color: var(--direction); filter: drop-shadow(0 0 4px #9864ff60); }
+    .arrows svg { width: 8%; height: 8%; left: 46%; top: 13%; stroke-width: 2.6; transform-origin: 50% 462.5%; }
+    .arrows svg:nth-child(2) { transform: rotate(90deg); }
+    .arrows svg:nth-child(3) { transform: rotate(180deg); }
+    .arrows svg:nth-child(4) { transform: rotate(270deg); }
+    #stickKnob { width: 32%; aspect-ratio: 1; background: linear-gradient(#62666a,#232529 52%,#4c4e52);
+      box-shadow: 0 7px 13px #000d, 0 0 0 3px #030405, inset 0 1px 2px #ffffff70, inset 0 -3px 5px #000b; }
+    #stickKnob b { inset: 5%; display: grid; place-items: center; background: radial-gradient(#1c1d20,#101114);
+      border: 1px solid #040506; box-shadow: inset 0 0 0 2px #ffffff12,inset 0 0 0 6px #0c0d0e; }
+    #stickKnob svg { width: 47%; height: 47%; color: var(--accent); stroke: none; fill: currentColor; filter: drop-shadow(0 0 6px #ff652b45); }
+    #stickZone:active { cursor: grabbing; }
+    .telemetry { gap: 1.25em; background: #090a0d; border: 1px solid #2e3137; box-shadow: inset 0 2px 3px #000; padding: .85em 1em; }
+    .telemetry div { flex: 1; gap: .45em; color: var(--dim); position: relative; padding-bottom: 13px; }
+    .telemetry svg { width: 1.1em; }
+    .telemetry div::after {
+      content: ""; position: absolute; inset: auto 0 0; height: 6px;
+      background: linear-gradient(to right,var(--direction) var(--level,0%),#34373c var(--level,0%));
+      -webkit-mask: repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent 0 5%);
+      mask: repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent 0 5%);
+    }
+    strong { margin-left: auto; font: 650 1.4em var(--mono); color: var(--accent); }
+    .telemetry strong,.keys { color: var(--direction); }
+    #stopBtn {
+      background: linear-gradient(#3c151a,#260f12); color: #ff7176; border: 1px solid #df4148;
+      box-shadow: inset 0 0 18px #ff474710, inset 0 -3px #821b25; font-size: 1.24rem;
+    }
+    #stopBtn svg { fill: currentColor; width: 1.15em; }
+    #stopBtn kbd { border-color: #995753; }
+    #stopBtn:enabled:active { background: var(--danger); color: #160608; }
+
+    /* Backlit performance pads */
+    .face-grid { grid-template-columns: repeat(4,1fr); grid-template-rows: repeat(2,1fr); }
+    .motion-grid { grid-template-columns: repeat(4,1fr); grid-template-rows: repeat(3,minmax(0,1fr)); }
+    .face-grid button,.motion-grid button {
+      flex-direction: column; font-size: .95rem; min-width: 0; position: relative;
+      border: 1px solid #3c4047; background: linear-gradient(#23252a,#1b1d22);
+      box-shadow: inset 0 1px #ffffff0a, inset 0 -3px #0005,0 0 0 2px #08090bcc;
+      transition: box-shadow 180ms ease-out, border-color 180ms ease-out;
+    }
+    .face-grid button { background: linear-gradient(#181a1e,#101115); }
+    .face-grid svg { width: min(3.2em,75%); height: 1.75em; }
+    .face-grid rect,.face-grid circle,[data-face=angry] path { stroke: none; }
+    /* Group by command so the matching expressions and pads stay together after reordering. */
+    [data-cmd^="POSE tilt_"],[data-face=walking] { --light: var(--direction); }
+    [data-cmd="D"],[data-cmd="W"],[data-cmd="POSE wave_hand"],[data-face=happy] { --light: var(--gesture); }
+    [data-cmd="C"],[data-cmd="POSE prone"],.motion-grid [data-cmd="N"],[data-face=sleepy] { --light: var(--rest); }
+    [data-face=surprised] { --light: #ffd15b; }
+    [data-face=struggling] { --light: #ff7dce; }
+    [data-face=angry] { --light: #ff635e; }
+    [data-face=neutral] { grid-column: span 2; --light: #e6ecf3; }
+    .motion-grid button { padding-bottom: 6px; gap: .32em; font-size: min(.95rem,1.1vw); }
+    .motion-grid svg { width: 1.6em; height: 1.6em; }
+    .motion-grid svg,.face-grid svg,.led-presets svg {
+      color: var(--light); filter: drop-shadow(0 0 5px color-mix(in srgb,var(--light) 22%,transparent));
+    }
+    .motion-grid button::after,.led-presets button::before,.talk button::before {
+      position: absolute; content: ""; background: var(--light);
+      box-shadow: 0 0 7px color-mix(in srgb,var(--light) 40%,transparent);
+    }
+    .motion-grid button::after { inset: auto 12% 5px; height: 3px; }
+    /* Momentary pads light on contact. Only a selected LED effect stays lit. */
+    :is(.motion-grid,.face-grid) button:enabled:active {
+      transition: none; filter: none; border-color: var(--light); color: white;
+      box-shadow: inset 0 0 0 100vmax color-mix(in srgb,var(--light) 32%,transparent),
+                  inset 0 0 20px color-mix(in srgb,var(--light) 40%,transparent),
+                  0 0 10px color-mix(in srgb,var(--light) 25%,transparent);
+    }
+    :is(.motion-grid,.face-grid) button:enabled:active svg { color: white; }
+    .led-presets button[aria-pressed=true] {
+      border-color: var(--light); color: var(--light); background: color-mix(in srgb,var(--light) 15%,#0b0d10);
+      box-shadow: inset 0 0 18px color-mix(in srgb,var(--light) 20%,transparent);
+    }
+    #ledControls { grid-template-rows: 2fr auto 2fr 1fr; gap: var(--gap); }
+    .led-presets,.actions { grid-template-columns: 1fr 1fr; }
+    .led-presets button { position: relative; justify-content: start; padding-left: 10%; font-size: .94em; }
+    .led-presets button::before { inset: 19% auto 19% 0; width: 3px; }
+    /* Preview the strip effects defined in examples/firmware/src/LedPattern.h. */
+    [data-preset=GAMING] { --light: #ff8dde; }
+    .led-presets [data-preset=GAMING]::before { background: linear-gradient(#ff5775,#ffe063,#65ffaa,#51caff,#bc78ff); }
+    [data-preset=COMET] { --light: #64caff; }
+    .led-presets [data-preset=COMET]::before { background: linear-gradient(#b4fcff,#288cff,#123777); }
+    [data-preset=BREATHE] { --light: #ff9d77; }
+    [data-preset=CANDLE] { --light: #ffbf45; }
+    #ledPalette { grid-template-columns: repeat(9,1fr); gap: 1.5%; }
+    #ledPalette button {
+      background: linear-gradient(#ffffff26,#0002),var(--led); aspect-ratio: 1.2;
+      border: 2px solid #090a0d; box-shadow: inset 0 1px #ffffff88, inset 0 -3px #0003;
+    }
+    #ledPalette button[aria-pressed=true] { outline: 1px solid var(--led); outline-offset: 1px; }
+    #ledPalette button[aria-pressed=true]::after {
+      content: ""; width: 29%; height: 14%; border: solid black; border-width: 0 0 3px 3px; transform: translateY(-25%) rotate(-45deg);
+    }
+    #ledPalette button:focus-visible { outline: 2px dashed white; outline-offset: 2px; }
+    #ledPixels { grid-template-columns: repeat(5,1fr); gap: calc(var(--inner) * .65); }
+    #ledPixels button { font: 600 .96em var(--mono); background: #131519; color: #b6bcc4; }
+    #ledPixels button[aria-pressed=true] { background: var(--led); color: #090a0b; border-color: transparent; }
+    #ledPixels button:enabled:hover { border-color: var(--accent); }
+    .actions svg { width: 1.18em; }
+
+    /* Mic pads & volume fader */
+    #audio { grid-template-columns: minmax(0,1fr) clamp(100px, 9vw, 158px); }
+    .talk { grid-template-rows: repeat(2,minmax(0,1fr)); }
+    .talk button { position: relative; --light: #565a60; }
+    .talk button::before { inset: 9% auto auto 50%; transform: translateX(-50%); width: 16%; height: 3px; }
+    #pttBtn { --light: var(--cyan); touch-action: none; -webkit-touch-callout: none; background: linear-gradient(#132933,#0a1c25); color: var(--cyan); border-color: #29799b; overflow: hidden; }
+    #pttBtn kbd { border-color: #346783; }
+    #pttBtn:disabled { color: #97acb7; background: #142025; border-color: #34444b; --light: #51636a; }
+    #pttBtn[data-phase=starting],#pttBtn[data-phase=ending] { --light: var(--pending); background: #332515; color: var(--light); border-color: var(--light); }
+    #pttBtn[data-phase=live],#micBtn.active { --light: var(--ok); color: var(--light); background: #0c3b2b; border-color: var(--light); }
+    #speaker {
+      grid-area: 1/2/3/3; display: grid; grid-template-rows: auto minmax(0,1fr);
+      gap: var(--inner); padding-left: var(--gap); border-left: 1px solid var(--line);
+      color: var(--dim); min-height: 0;
+    }
+    .volume-readout { gap: .5em; justify-content: center; min-height: 1.54em; }
+    .volume-readout label { display: flex; }
+    .volume-readout .mute-mark,#speaker.muted .sound-waves { display: none; }
+    #speaker.muted .mute-mark { display: inline; }
+    .volume-readout output { font: 650 .95em var(--mono); color: var(--cyan); text-align: center; }
+    .fader {
+      --half-cap: clamp(9px,1.4vh,15px);
+      display: grid; grid-template-columns: 14% 28% 56%; column-gap: 1%; min-height: 0;
+    }
+    .scale {
+      display: flex; flex-direction: column; justify-content: space-between; text-align: right;
+      padding-block: var(--half-cap); font: 600 clamp(9px,.77vw,13px)/0 var(--mono);
+    }
+    /* The meter follows the speaker setting. BLE carries no live audio samples. */
+    #volumeMeter {
+      position: relative; margin-block: var(--half-cap); background: #33383e;
+      --segments: repeating-linear-gradient(to top,black 0 calc(5% - 1px),transparent 0 5%);
+      -webkit-mask: var(--segments); mask: var(--segments);
+    }
+    #volumeMeter::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(to top,#32efa6 0%,#8df46a 70%,#ffce47 70% 90%,#ff5866 90%);
+      clip-path: inset(calc(100% - var(--level,0%)) 0 0);
+    }
+    #volumeSlider {
+      writing-mode: vertical-lr; direction: rtl; touch-action: none; cursor: ns-resize;
+      appearance: none; -webkit-appearance: none; width: 100%; height: 100%; min-height: 0;
+      --cap-width: clamp(40px,3.9vw,66px);
+      --cap: linear-gradient(#5b5d61,#25282d 16%,#101114 44%,#f5f7ff 45% 55%,#101114 56%,#25282d 84%,#08090b);
+      --ticks: repeating-linear-gradient(to top,#848891 0 1px,transparent 1px 10%);
+      background: linear-gradient(#030406,#030406) center/6px 100% no-repeat,
+                  var(--ticks) center/65% calc(100% - 2 * var(--half-cap)) no-repeat;
+    }
+    #volumeSlider::-webkit-slider-runnable-track { width: var(--cap-width); }
+    #volumeSlider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: var(--cap-width); height: calc(2 * var(--half-cap)); border: 1px solid #050506;
+      background: var(--cap); box-shadow: inset 0 1px #ffffff44,0 2px 4px #000;
+    }
+    #volumeSlider::-moz-range-thumb {
+      width: var(--cap-width); height: calc(2 * var(--half-cap)); border: 1px solid #050506; border-radius: 0; background: var(--cap);
+    }
+    #volumeSlider:disabled { cursor: default; opacity: .45; }
+    #notice { position: fixed; bottom: 1.2em; left: 50%; transform: translateX(-50%); background: #442729; color: #ffbbb4; padding: .8em; pointer-events: none; }
+    #notice:empty { display: none; }
+    dialog { inset: 0 0 0 auto; width: min(460px,100%); max-width: 100%; height: 100%; max-height: 100%; background: var(--panel); color: var(--text); font-size: 15px; padding: 0 18px max(24px,env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+    dialog[open] { animation: slide .18s ease-out; }
+    @keyframes slide { from { transform: translateX(100%); } }
+    dialog::backdrop { background: #0009; }
+    body:has(dialog[open]) { overflow: hidden; }
+    .drawer-head { position: sticky; top: 0; background: var(--panel); justify-content: space-between; padding: max(16px,env(safe-area-inset-top)) 0; z-index: 2; }
+    .option,summary { gap: .65em; min-height: 62px; border-top: 1px solid var(--line); }
+    summary::after { content: ""; width: 7px; height: 7px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 .5em 0 auto; }
+    summary::-webkit-details-marker { display: none; }
+    details[open] summary::after { transform: rotate(225deg); }
+    summary span { margin-left: auto; color: var(--dim); font-size: .89em; max-width: 50%; overflow-wrap: anywhere; }
+    summary:has(span)::after { margin-left: 0; }
+    .settings-body { display: grid; gap: 14px; padding: 6px 0 20px; }
+    dialog p,dialog [role=status],pre { font-size: .9em; line-height: 1.6; margin: 0; color: var(--dim); overflow-wrap: anywhere; }
+    dialog p:empty { display: none; }
+    pre { white-space: pre-wrap; user-select: text; }
+    dialog button { min-height: 42px; }
+    dialog button:disabled { opacity: .5; }
+    select,dialog input:not([type=checkbox]) { background: var(--base); border: 1px solid var(--line); padding: 10px; font-size: 16px; margin-left: auto; }
+    dialog input:not([type=checkbox]) { margin-top: 5px; width: 100%; }
+    input[type=checkbox] { vertical-align: middle; width: 19px; height: 19px; accent-color: var(--accent); }
+    [data-tone=ok] { color: var(--ok); }
+    [data-tone=wait] { color: var(--pending); }
+    [data-tone=error],dialog .error { color: var(--danger); }
+    #trimLegs { display: grid; align-items: center; grid-template-columns: auto 1fr 3em 1fr; gap: 7px; }
+    #trimLegs strong { margin: auto; font-size: 15px; }
+    #trimLegs small { display: block; }
+    @media (max-height: 720px), (max-width: 1100px) {
+      :root { --pad: 12px; --inner: 6px; --gap: 10px; font-size: 13px; }
+      .led-presets button { padding-left: 5%; font-size: .89em; }
+    }
+    @media (max-height: 620px), (max-width: 1010px) {
+      :root { --pad: 10px; --inner: 5px; --gap: 8px; font-size: 12px; }
+      .face-grid button,.motion-grid button { gap: .24em; }
+      .led-presets button { padding-left: 4%; }
+      #ledPalette { max-width: 340px; width: 100%; justify-self: center; }
+    }
+    @media (max-width: 919px), (max-width: 1024px) and (max-height: 500px) {
+      :root { --pad: 14px; --inner: 8px; --gap: 10px; font-size: 14px; }
+      #app { padding: env(safe-area-inset-top) 12px max(10px,env(safe-area-inset-bottom)); min-height: calc(555px + env(safe-area-inset-top) + env(safe-area-inset-bottom)); max-width: 620px; margin: auto; }
+      header { gap: 8px; padding: 12px 0; flex-wrap: wrap; }
+      .brand { font-size: 20px; gap: 6px; }
+      .links { order: 4; width: 100%; border: none; padding: 0 2px; justify-content: space-between; font-size: 13px; }
+      #connectBtn { padding: 0 .85em; font-size: 13px; gap: 3px; }
+      #tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; margin-bottom: var(--gap); }
+      #tabs button { background: none; border: none; border-bottom: 2px solid var(--line); border-radius: 0; color: var(--dim); box-shadow: none; height: 46px; font-size: .9em; gap: 4px; }
+      #tabs [aria-pressed=true] { background: #23160f; border-color: var(--accent); color: var(--accent); }
+      #tabs [data-tab=drive][aria-pressed=true] { background: #1d172b; border-color: var(--direction); color: var(--direction); }
+      .deck { grid-template-columns: 100%; grid-template-rows: minmax(0,1fr) auto auto; }
+      .left,.middle,.right { display: contents; }
+      #app:not([data-tab=drive]) #drive,#app:not([data-tab=faces]) #faces,#app:not([data-tab=motion]) #motion,#app:not([data-tab=lights]) #lights,
+      section:not(#audio) h2:not(#ledTitle),kbd { display: none; }
+      section { grid-area: 1/1; grid-template-rows: 1fr; }
+      #drive { grid-template-rows: minmax(0,1fr) auto; }
+      #lights { grid-template-rows: auto minmax(0,1fr); }
+      #stickZone { max-width: 370px; }
+      #stopBtn { grid-area: 2/1; height: clamp(44px,6.7vh,68px); }
+      #audio { grid-area: 3/1; grid-template-rows: auto clamp(100px,14vh,150px); gap: 7px 12px; padding: 10px 13px; }
+      .motion-grid button { font-size: min(.92rem,3.28vw); }
+      .deck { gap: var(--gap); }
+      #audio h2,#ledTitle { font-size: 1em; }
+      small { font-size: .89em; }
+      .face-grid { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4,1fr); }
+      .face-grid button { flex-direction: row; gap: 1em; }
+      .led-presets button { font-size: .92em; padding-left: 8%; }
+      #ledPalette { max-width: 395px; width: 100%; justify-self: center; }
+      .telemetry { padding: var(--inner) .75em; }
+      #notice { bottom: 24%; width: 88%; text-align: center; }
+    }
+    @media (max-width: 919px) and (max-height: 720px), (max-width: 1024px) and (max-height: 500px), (max-width: 370px) {
+      :root { --inner: 5px; --gap: 7px; --pad: 9px; font-size: 13px; }
+      header { padding: 6px 0; gap: 5px; }
+      .brand { font-size: 16px; }
+      #tabs button { height: 40px; font-size: 12px; }
+      #app { padding-inline: 7px; }
+      #audio { gap: 4px 9px; padding: 7px 10px; }
+      #ledPalette { max-width: 330px; }
+      #ledControls { grid-template-rows: 2fr auto minmax(60px,2fr) 1fr; }
+      .led-presets button { padding-left: 4%; }
+    }
+    @media (max-width: 919px) and (orientation: landscape) and (max-height: 540px), (max-width: 1024px) and (max-height: 500px) {
+      #app { max-width: none; min-height: 310px; padding-inline: max(8px,env(safe-area-inset-left),env(safe-area-inset-right)); }
+      .deck { grid-template-columns: 1.4fr 1fr; grid-template-rows: minmax(0,1fr) auto; }
+      .links { order: 0; width: auto; margin-right: 1em; }
+      section { grid-area: 1/1/3/2; }
+      #audio { grid-area: 1/2; grid-template-rows: auto minmax(0,1fr); grid-template-columns: minmax(0,1fr) 90px; }
+      #stopBtn { grid-area: 2/2; }
+      #ledPalette { max-width: 265px; }
+      #lights { grid-template-rows: minmax(0,1fr); }
+      #ledTitle { display: none; }
+      #ledControls { grid-template-columns: 1fr 1fr; grid-template-rows: auto 4fr 1fr; }
+      #ledPalette { grid-area: 1/1/2/3; }
+      #ledPixels { grid-area: 2/2/4/3; }
+      .led-presets { grid-template-columns: 1fr; }
+      .led-presets button { font-size: 11px; }
+    }
+    @media (max-height: 700px) {
+      .motion-grid button { gap: .1em; padding-bottom: 4px; }
+      .motion-grid svg { width: 1.35em; height: 1.35em; }
+      .motion-grid button::after { bottom: 2px; height: 2px; }
+    }
+    @media (max-width: 660px) and (orientation: landscape) and (max-height: 540px) {
+      #audio .legend { display: none; }
+      #audio h2,.motion-grid button { font-size: .82rem; }
+      .talk button { font-size: .88rem; }
+      #lights .actions button { font-size: 11px; }
+      #lights .actions svg { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main id="app" data-tab="drive">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 32" fill="currentColor" aria-hidden="true">
+          <path id="crab" d="M1 4h4v5h4V4h4v10h-3v3h3v-4h3V6h4v7h4V6h4v7h3v4h3v-3h-3V4h4v5h4V4h4v11h-3v5h-6v3h5v6h-4v-3h-5v4h-4v-5h-8v5h-4v-4H9v3H5v-6h5v-3H4v-5H1z"/>
+          <path fill="#101316" d="M15 16h4v5h-4zm10 0h4v5h-4z"/>
+        </svg><span>Yadokari<em>Deck</em></span>
+      </div>
+      <div class="links" role="status">
+        <span><i id="dot"></i><span id="statusText">BLE 未接続</span></span>
+        <span><i id="wifiDot"></i>Wi-Fi</span>
+        <span><i id="wsDot"></i>WS</span>
+      </div>
+      <button id="connectBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 11-6 5V2l6 5L6 18"/></svg><span id="connectLabel">BLE 接続</span></button>
+      <button id="openSettings" aria-label="設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.7 2.5 2 .9L19 4l2 2.6-1 2.3.7 1.8L23 11v3l-2.5.6-.8 1.7 1 2-2.4 2.3-2.2-1.2-1.7.7L14 22h-4l-.7-2.1-1.9-.8-2 1.2L3 18l1.2-2.3-.8-1.8L1 13v-3l2.6-.5.7-1.9-1-2L6 3.7l2 1.4 1.5-.7z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></svg></button>
+    </header>
+    <div id="btWarn" role="alert">Web Bluetooth 非対応です。PC・Android は Chrome、iPhone は <a href="https://apps.apple.com/jp/app/id1492822055" rel="noreferrer">Bluefy</a> で HTTPS の URL を開いてください。</div>
+    <nav id="tabs" aria-label="操作">
+      <button data-tab="drive" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12h.01"/></svg>歩行</button>
+      <button data-tab="faces" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4M8 10v3m8-3v3"/></svg>表情</button>
+      <button data-tab="motion" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>モーション</button>
+      <button data-tab="lights" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a8 8 0 1 1 14 0l-3 3H8zM9 21h6M9 10l3 3 3-3m-3 3v4"/></svg>LED</button>
+    </nav>
+    <div class="deck">
+      <div class="left">
+        <section id="drive">
+          <h2>歩行 <span class="legend" aria-hidden="true">DRIVE</span> <small class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></small></h2>
+          <div class="pad">
+            <div id="stickZone" aria-label="ジョイスティック">
+              <div class="ticks"></div>
+              <div class="track"></div>
+              <div class="arrows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></div>
+              <div id="stickKnob"><b>
+                <svg viewBox="0 0 44 32" aria-hidden="true">
+                  <use href="#crab"/>
+                  <path fill="#101114" d="M15 16h4v5h-4zm10 0h4v5h-4z"/>
+                </svg>
+              </b></div>
+            </div>
+          </div>
+          <div class="telemetry">
+            <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg>前後 <strong id="vxVal">0.00</strong></div>
+            <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg>旋回 <strong id="omVal">0.00</strong></div>
+          </div>
+        </section>
+        <button class="btn-action" id="stopBtn" data-cmd="N"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/></svg>停止・中立 <kbd>Esc</kbd></button>
+      </div>
+      <div class="middle">
+        <section id="faces">
+          <h2>表情 <span class="legend" aria-hidden="true">FACES</span> <small>4 sec</small></h2>
+          <div class="face-grid">
+            <button class="btn-face" data-face="happy"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M3 16l7-8 7 8m14 0 7-8 7 8" stroke-width="3.8"/></svg>ニコ</button>
+            <button class="btn-face" data-face="surprised"><svg viewBox="0 0 48 24" aria-hidden="true"><rect x="2" y="1" width="16" height="22" rx="4" fill="currentColor"/><circle cx="10" cy="12" r="2" fill="#15191e"/><rect x="30" y="1" width="16" height="22" rx="4" fill="currentColor"/><circle cx="38" cy="12" r="2" fill="#15191e"/></svg>びっくり</button>
+            <button class="btn-face" data-face="struggling"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M4 5l12 7-12 7M44 5l-12 7 12 7" stroke-width="3.8"/></svg>ぎゃー</button>
+            <button class="btn-face" data-face="sleepy"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M5 14h11m16 0h11" stroke-width="3.8"/></svg>ねむ</button>
+            <button class="btn-face" data-face="angry"><svg viewBox="0 0 48 24" aria-hidden="true"><rect x="3" y="3" width="14" height="18" rx="4" fill="currentColor"/><circle cx="10" cy="12" r="3" fill="#15191e"/><rect x="31" y="3" width="14" height="18" rx="4" fill="currentColor"/><circle cx="38" cy="12" r="3" fill="#15191e"/><path d="M0 0h48v2l-20 9H20L0 2z" fill="#15191e"/></svg>怒った顔</button>
+            <button class="btn-face" data-face="walking"><svg viewBox="0 0 48 24" aria-hidden="true"><rect x="3" y="3" width="14" height="18" rx="4" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="#15191e"/><rect x="31" y="3" width="14" height="18" rx="4" fill="currentColor"/><circle cx="40" cy="12" r="3" fill="#15191e"/></svg>歩行中</button>
+            <button class="btn-face" data-face="neutral"><svg viewBox="0 0 48 24" aria-hidden="true"><rect x="3" y="3" width="14" height="18" rx="4" fill="currentColor"/><circle cx="10" cy="12" r="3" fill="#15191e"/><rect x="31" y="3" width="14" height="18" rx="4" fill="currentColor"/><circle cx="38" cy="12" r="3" fill="#15191e"/></svg>いつもの顔</button>
+          </div>
+        </section>
+        <section id="motion">
+          <h2>モーション <span class="legend" aria-hidden="true">MOTION</span></h2>
+          <div class="motion-grid">
+            <button class="btn-action" data-cmd="D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0m12-2a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"/></svg>ダンス</button>
+            <button class="btn-action" data-cmd="W"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q2-6 7-1t7 1 6-2M2 16q2-6 7-1t7 1 6-2"/></svg>うにうに</button>
+            <button class="btn-action" data-cmd="POSE wave_hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 3 7a1.4 1.4 0 0 1 2.6-1L9 12 5 4a1.4 1.4 0 0 1 2.6-1L12 11 9 3a1.4 1.4 0 0 1 2.6-1L15 10l-1-5a1.4 1.4 0 0 1 2.7-.5l1.9 8 1.8-2a1.5 1.5 0 0 1 2.2 2L19 19q-6 6-11-1zM2 17q0 3 3 4M20 2l2 3"/></svg>右手を振る</button>
+            <button class="btn-action" data-cmd="W" data-expression="struggling"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>大あわて</button>
+            <button class="btn-action" data-cmd="C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l6 6 6-6M6 11l6 6 6-6M4 21h16"/></svg>しゃがみ</button>
+            <button class="btn-action" data-cmd="POSE prone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17l5-5h10l5 5M2 21h20M10 4l2 3 2-3"/></svg>伏せ</button>
+            <button class="btn-action" data-cmd="POSE prone" data-expression="sleepy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3A9 9 0 1 0 21 14 9 9 0 0 1 10 3ZM18 3v4m-2-2h4"/></svg>お昼寝</button>
+            <button class="btn-action" data-cmd="N" data-expression="surprised"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20M6 21h12M6 17a6 6 0 0 1 12 0M12 3v4M3 7l3 3m12 0 3-3"/></svg>おはよう</button>
+            <button class="btn-action" data-cmd="POSE tilt_left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l-7 7 7 7M5 12h15"/></svg>左に傾く</button>
+            <button class="btn-action" data-cmd="POSE tilt_forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l7-7 7 7M12 5v15"/></svg>前傾</button>
+            <button class="btn-action" data-cmd="POSE tilt_backward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l7 7 7-7M12 19V4"/></svg>後傾</button>
+            <button class="btn-action" data-cmd="POSE tilt_right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 7-7 7M19 12H4"/></svg>右に傾く</button>
+          </div>
+        </section>
+      </div>
+      <div class="right">
+        <section id="lights">
+          <h2 id="ledTitle">LED <span class="legend" aria-hidden="true">LIGHTS</span> <small id="ledStatus" role="status">未接続</small></h2>
+          <fieldset id="ledControls" aria-labelledby="ledTitle" disabled>
+            <div class="led-presets">
+              <button data-preset="GAMING"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17a10 10 0 0 1 20 0M6 17a6 6 0 0 1 12 0M10 17a2 2 0 0 1 4 0"/></svg>ゲーミング</button>
+              <button data-preset="COMET"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2l2.5 4.5L22 8l-4 4 .5 5-5-2.5L9 17l1-5-4-4 5.5-1.5zM3 16l2-2M4 21l3-3m4 3 1-1"/></svg>流れ星</button>
+              <button data-preset="BREATHE"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h10a3 3 0 1 0-3-3M3 13h16a3 3 0 1 0-3-3M5 17h7a2 2 0 1 1-2 2"/></svg>深呼吸</button>
+              <button data-preset="CANDLE"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2q2 6-3 10l-2-5C-5 26 29 27 18 8l-1 3q0-5-5-9z"/></svg>キャンドルライト</button>
+            </div>
+            <div id="ledPalette" role="group" aria-label="点灯色"></div>
+            <div id="ledPixels" role="group" aria-label="LEDの個別点灯"></div>
+            <div class="actions">
+              <button id="ledFill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m13 13-1-1M5 19l1-1M19 5l-1 1"/></svg>全点灯</button>
+              <button id="ledOff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>全消灯</button>
+            </div>
+          </fieldset>
+        </section>
+        <section id="audio">
+          <h2>音声 <span class="legend" aria-hidden="true">AUDIO</span> <small id="micState" role="status">未接続</small></h2>
+          <div class="talk">
+            <button id="pttBtn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></svg><span id="pttLabel">押して話す</span><kbd>B</kbd></button>
+            <button id="micBtn" aria-label="マイク切り替え" disabled>マイク OFF</button>
+          </div>
+          <div id="speaker">
+            <div class="volume-readout">
+              <label for="volumeSlider" aria-label="スピーカー音量"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="sound-waves" d="M16 8q4 4 0 8M19 5q6 7 0 14"/><path class="mute-mark" d="M16 9l6 6m0-6-6 6"/></svg></label>
+              <output id="volumeValue" for="volumeSlider">未接続</output>
+            </div>
+            <div class="fader">
+              <div id="volumeMeter" aria-hidden="true"></div>
+              <div class="scale" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+              <input id="volumeSlider" type="range" aria-orientation="vertical" min="0" max="100" step="1" value="50" disabled />
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div id="notice" role="status"></div>
+  </main>
+
+  <dialog id="drawer" aria-labelledby="settingsTitle">
+    <div class="drawer-head">
+      <h2 id="settingsTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.7 2.5 2 .9L19 4l2 2.6-1 2.3.7 1.8L23 11v3l-2.5.6-.8 1.7 1 2-2.4 2.3-2.2-1.2-1.7.7L14 22h-4l-.7-2.1-1.9-.8-2 1.2L3 18l1.2-2.3-.8-1.8L1 13v-3l2.6-.5.7-1.9-1-2L6 3.7l2 1.4 1.5-.7z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></svg>設定</h2>
+      <button id="closeSettings" aria-label="閉じる" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <label class="option"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20"/></svg>言語 / Language
+      <select id="language">
+        <option value="en">English</option><option value="ja">日本語</option>
+        <option value="zh">简体中文</option><option value="ko">한국어</option>
+      </select>
+    </label>
+    <details>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 11-6 5V2l6 5L6 18"/></svg>接続先 <span id="targetName">未接続</span></summary>
+      <div class="settings-body">
+        <p id="targetInfo"></p>
+        <button id="chooseDevice">機体を選んで接続</button>
+        <label><input type="checkbox" id="remember" disabled /> この機体に自動接続</label>
+        <p id="rememberHint"></p>
+      </div>
+    </details>
+    <details>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12h.01"/></svg>方向調整</summary>
+      <div class="settings-body">
+        <label><input type="checkbox" id="flipY" /> 前後を反転</label>
+        <label><input type="checkbox" id="flipX" /> 左右を反転</label>
+        <label><input type="checkbox" id="swapXY" /> 縦軸と横軸を入れ替える</label>
+      </div>
+    </details>
+    <details id="wifiPanel" class="settings">
+      <summary>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M2 8Q12 -1 22 8M5.5 12Q12 6 18.5 12M9 16Q12 13 15 16"/>
+          <circle cx="12" cy="20" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+        Wi-Fi
+        <span id="wifiLink" class="link-state" aria-live="polite">未確認</span>
+      </summary>
+      <div class="settings-body">
+        <p id="wifiHint" class="link-hint" aria-live="polite"></p>
+        <p>iPhone でテザリングする場合は「インターネット共有」で「ほかの人の接続を許可」をオンにし、接続まで共有画面を開いてください。</p>
+        <label>ネットワーク名（SSID）
+          <input id="wifiSsid" type="text" placeholder="iPhone の名前をそのまま入力" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" disabled />
+        </label>
+        <label>Wi-Fi のパスワード
+          <input id="wifiPass" type="password" placeholder="共有画面のパスワード" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" disabled />
+        </label>
+        <p>本体に保存済みの Wi-Fi 設定を上書きします。BLE はペアリング認証がないため、周囲と接続先を確認してから送信してください。</p>
+        <button id="wifiSend" type="button" disabled>本体に保存して接続を試す</button>
+        <div id="wifiStatus" role="status">先に BLE で本体に接続してください。</div>
+      </div>
+    </details>
+
+    <details id="wsPanel" class="settings">
+      <summary>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="7" rx="2"/>
+          <rect x="3" y="14" width="18" height="7" rx="2"/>
+          <path d="M6 6.5h3M6 17.5h3"/>
+        </svg>
+        WebSocket
+        <span id="wsLink" class="link-state" aria-live="polite">未確認</span>
+      </summary>
+      <div class="settings-body">
+        <p id="wsHint" class="link-hint" aria-live="polite"></p>
+        <label>会話サーバーの URL
+          <input id="wsUrl" type="url" placeholder="ws://&lt;server-ip&gt;:8000/ws" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" disabled />
+        </label>
+        <p>本体から接続できる wss:// または ws:// の URL を入力してください。パスを省略すると /ws を使います。</p>
+        <p>本体の接続先を上書きします。マイクがオンの場合、新しいサーバーに音声が送られます。本体は WSS でも証明書を検証しません。</p>
+        <button id="wsSend" type="button" disabled>本体に保存して接続先を変更</button>
+        <div id="wsStatus" role="status">先に BLE で本体に接続してください。</div>
+      </div>
+    </details>
+
+    <details id="trimPanel" class="settings">
+      <summary>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 7h4m6 0h8M3 17h9m6 0h3"/>
+          <circle cx="10" cy="7" r="3"/>
+          <circle cx="15" cy="17" r="3"/>
+        </svg>
+        脚の調整
+        <span id="trimState" class="link-state">未確認</span>
+      </summary>
+      <div class="settings-body">
+        <p>「停止・中立」を押し、脚が止まったら1°ずつ調整します（±15°まで）。左右は機体から見た向きです。「開く」で前脚は前へ、後脚は後ろへ動きます。</p>
+        <div class="actions">
+          <button id="trimStop" disabled>停止・中立</button>
+          <button id="trimRefresh" disabled>再取得</button>
+        </div>
+        <div id="trimLegs"></div>
+        <div class="actions">
+          <button id="trimUndo" disabled>保存値に戻す</button>
+          <button id="trimReset" disabled>全て0°にする</button>
+        </div>
+        <p>調整後は本体の対角を交互に軽く押して、脚が浮かないか確認してください。</p>
+        <button id="trimSave" disabled>本体に保存</button>
+        <div id="trimStatus" role="status"></div>
+      </div>
+    </details>
+    <details>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6-6 6M12 18h9"/></svg>通信ログ</summary>
+      <pre id="log"></pre>
+    </details>
+  </dialog>
+
+  <script>
+    const byId = id => document.getElementById(id);
+    // Japanese source labels → English, Simplified Chinese, Korean.
+    const translations = {
+      "歩行": ["Drive", "行走", "주행"],
+      "表情": ["Faces", "表情", "표정"],
+      "モーション": ["Motions", "动作", "동작"],
+      "音声": ["Audio", "音频", "오디오"],
+      "操作": ["Controls", "控制", "조작"],
+      "ジョイスティック": ["Joystick", "摇杆", "조이스틱"],
+      "前後": ["Speed", "前后", "전후"],
+      "旋回": ["Turn", "转向", "회전"],
+      "停止・中立": ["Stop & center", "停止并复位", "정지 및 중립"],
+      "ニコ": ["Happy", "开心", "웃음"],
+      "びっくり": ["Surprise", "惊讶", "놀람"],
+      "ぎゃー": ["Struggle", "挣扎", "당황"],
+      "ねむ": ["Sleepy", "困倦", "졸림"],
+      "怒った顔": ["Angry", "生气", "화남"],
+      "歩行中": ["Walking", "行走", "걷기"],
+      "いつもの顔": ["Normal", "默认", "기본"],
+      "ダンス": ["Dance", "跳舞", "댄스"],
+      "うにうに": ["Wiggle", "扭动", "흔들기"],
+      "しゃがみ": ["Crouch", "蹲下", "웅크리기"],
+      "伏せ": ["Lie down", "趴下", "엎드리기"],
+      "右手を振る": ["Wave", "挥手", "손 흔들기"],
+      "大あわて": ["Panic", "慌张", "허둥지둥"],
+      "お昼寝": ["Nap", "小睡", "낮잠"],
+      "おはよう": ["Wake up", "醒来", "일어나기"],
+      "左に傾く": ["Tilt left", "左倾", "왼쪽"],
+      "右に傾く": ["Tilt right", "右倾", "오른쪽"],
+      "前傾": ["Tilt forward", "前倾", "앞으로"],
+      "後傾": ["Tilt back", "后倾", "뒤로"],
+      "ゲーミング": ["Gaming", "彩虹", "게이밍"],
+      "流れ星": ["Comet", "流星", "별똥별"],
+      "深呼吸": ["Breathe", "呼吸", "숨쉬기"],
+      "キャンドルライト": ["Candle", "烛光", "촛불"],
+      "全点灯": ["Fill all", "全部点亮", "모두 켜기"],
+      "全消灯": ["All off", "全部关闭", "모두 끄기"],
+      "消灯": ["Off", "关", "꺼짐"],
+      "白": ["White", "白", "흰색"],
+      "赤": ["Red", "红", "빨강"],
+      "オレンジ": ["Orange", "橙", "주황"],
+      "黄": ["Yellow", "黄", "노랑"],
+      "緑": ["Green", "绿", "초록"],
+      "水色": ["Cyan", "青", "하늘색"],
+      "青": ["Blue", "蓝", "파랑"],
+      "紫": ["Purple", "紫", "보라"],
+      "ピンク": ["Pink", "粉", "분홍"],
+      "点灯色": ["Color", "颜色", "색상"],
+      "LEDの個別点灯": ["Individual LEDs", "单灯控制", "개별 LED"],
+      "点灯": ["lit", "亮", "켜짐"],
+      "マイク切り替え": ["Toggle microphone", "切换麦克风", "마이크 전환"],
+      "スピーカー音量": ["Speaker volume", "扬声器音量", "스피커 음량"],
+      "押して話す": ["Hold to talk", "按住说话", "눌러서 말하기"],
+
+      "話せます": ["Speak now", "请说话", "말하세요"],
+      "離すと送信": ["Release to send", "松开发送", "놓으면 전송"],
+      "応答待ち": ["Waiting", "等待回应", "응답 대기"],
+      "終了中": ["Finishing", "结束中", "종료 중"],
+      "終了確認中": ["Checking stop…", "确认结束中", "종료 확인 중"],
+      "マイク ON": ["Mic ON", "麦克风 ON", "마이크 ON"],
+      "マイク OFF": ["Mic OFF", "麦克风 OFF", "마이크 OFF"],
+      "常時 ON": ["Always on", "常开", "항상 켜짐"],
+      "ミュート": ["Muted", "静音", "음소거"],
+      "切り替え中…": ["Switching…", "切换中…", "전환 중…"],
+      "未登録・未準備": ["No mic", "麦克风未就绪", "마이크 없음"],
+      "状態取得失敗": ["No status", "读取失败", "상태 오류"],
+      "状態未確認": ["Unknown", "未知", "미확인"],
+      "送信失敗": ["Send failed", "发送失败", "전송 실패"],
+      "スピーカーなし": ["No speaker", "无扬声器", "스피커 없음"],
+      "0%（消音）": ["0% (muted)", "0%（静音）", "0% (음소거)"],
+      "音量を取得できません": ["No volume data", "音量未知", "음량 정보 없음"],
+      "LEDへの書き込み失敗・再試行中": ["LED error, retrying", "LED 写入失败，重试中", "LED 오류, 재시도 중"],
+      "LEDの状態を取得できません": ["No LED data", "LED 状态未知", "LED 정보 없음"],
+      "送信失敗・再操作してください": ["Send failed, retry", "发送失败，请重试", "전송 실패, 다시 시도"],
+      "録音状態が不明です。マイクをミュートしてください。": ["Recording status unknown. Mute the mic.", "录音状态未知，请将麦克风静音。", "녹음 상태를 알 수 없습니다. 마이크를 꺼 주세요."],
+      "録音を開始できませんでした。": ["Recording could not start.", "无法开始录音。", "녹음을 시작할 수 없습니다."],
+      "停止命令の送信に失敗しました。": ["Stop failed. Press Stop again.", "停止失败，请再次停止。", "정지 실패. 다시 눌러 주세요."],
+      "設定": ["Settings", "设置", "설정"],
+      "閉じる": ["Close", "关闭", "닫기"],
+      "接続先": ["Robot", "连接设备", "연결 대상"],
+      "機体を選んで接続": ["Select a robot", "选择并连接", "로봇 선택 및 연결"],
+      "この機体に自動接続": ["Reconnect to this robot automatically", "自动连接此设备", "이 로봇에 자동 연결"],
+      "このブラウザでは毎回機体を選択してください。": ["Select a robot each time in this browser.", "此浏览器需要每次选择设备。", "이 브라우저에서는 매번 로봇을 선택해 주세요."],
+      "保存した機体に自動接続します。": ["Auto-connect is enabled for the saved robot.", "将自动连接已保存的设备。", "저장된 로봇에 자동 연결합니다."],
+      "自動接続はこのブラウザでのみ有効です。": ["This setting applies only to this browser.", "此设置仅适用于此浏览器。", "이 브라우저에만 적용됩니다."],
+      "方向調整": ["Direction", "方向调整", "방향 조정"],
+      "前後を反転": ["Reverse forward and back", "前后反转", "전후 반전"],
+      "左右を反転": ["Reverse left and right", "左右反转", "좌우 반전"],
+      "縦軸と横軸を入れ替える": ["Swap axes", "交换横轴与纵轴", "가로축과 세로축 교환"],
+      "通信ログ": ["Connection log", "通信日志", "통신 로그"],
+      "BLE 接続": ["Connect", "连接", "연결"],
+      "BLE 未接続": ["BLE offline", "BLE 未连接", "BLE 미연결"],
+      "BLE 接続済み": ["BLE online", "BLE 已连接", "BLE 연결됨"],
+      "BLE 検索中…": ["Scanning…", "搜索中…", "검색 중…"],
+      "BLE 接続中…": ["Connecting…", "连接中…", "연결 중…"],
+      "BLE 接続失敗": ["BLE failed", "BLE 连接失败", "BLE 연결 실패"],
+      "未接続": ["Offline", "未连接", "미연결"],
+      "未確認": ["Unknown", "未确认", "미확인"],
+      "未設定": ["Not set", "未设置", "미설정"],
+      "接続中": ["Connecting", "连接中", "연결 중"],
+      "接続済み": ["Connected", "已连接", "연결됨"],
+      "SSID未検出": ["SSID not found", "找不到 SSID", "SSID 없음"],
+      "接続失敗": ["Failed", "连接失败", "연결 실패"],
+      "切断": ["Disconnect", "断开", "연결 해제"],
+      "Wi-Fi待ち": ["Waiting for Wi-Fi", "等待 Wi-Fi", "Wi-Fi 대기"],
+      "再接続中": ["Reconnecting", "正在重连", "재연결 중"],
+      "取得不可": ["Unavailable", "无法获取", "정보 없음"],
+      "脚の調整": ["Leg trim", "腿部调整", "다리 조정"],
+      "再取得": ["Refresh", "重新读取", "새로고침"],
+      "左前": ["Front L", "左前", "왼쪽 앞"],
+      "右前": ["Front R", "右前", "오른쪽 앞"],
+      "左後": ["Rear L", "左后", "왼쪽 뒤"],
+      "右後": ["Rear R", "右后", "오른쪽 뒤"],
+      "− 閉じる": ["− In", "− 合拢", "− 닫기"],
+      "開く ＋": ["Out +", "张开 ＋", "열기 ＋"],
+      "保存値に戻す": ["Restore saved", "恢复保存值", "저장값 복원"],
+      "全て0°にする": ["Zero all", "全部归零", "모두 0°"],
+      "本体に保存": ["Save to robot", "保存到设备", "로봇에 저장"],
+      "保存済み": ["Saved", "已保存", "저장됨"],
+      "未保存": ["Unsaved", "未保存", "미저장"],
+      "保存失敗": ["Save failed", "保存失败", "저장 실패"],
+      "確認中": ["Checking", "确认中", "확인 중"],
+      "動作中": ["Busy", "运行中", "동작 중"],
+      "利用不可": ["Unavailable", "不可用", "사용 불가"],
+      "入力エラー": ["Invalid input", "输入错误", "입력 오류"],
+      "「停止・中立」を押し、脚が止まったら1°ずつ調整します（±15°まで）。左右は機体から見た向きです。「開く」で前脚は前へ、後脚は後ろへ動きます。": ["Stop and center first. Adjust in 1° steps up to ±15°. Left and right are from the robot’s perspective. Out moves the front legs forward and the rear legs back.", "先停止并复位。以设备视角为准，每次调整 1°（±15°）。张开时前腿向前，后腿向后。", "중립으로 정지한 뒤 1°씩 조정하세요(±15°). 좌우는 로봇 기준입니다. 열면 앞다리는 앞으로, 뒷다리는 뒤로 움직입니다."],
+      "調整後は本体の対角を交互に軽く押して、脚が浮かないか確認してください。": ["Press opposite corners gently in turn to check for rocking.", "交替轻按对角，检查是否平稳。", "대각선을 번갈아 살짝 눌러 흔들림을 확인하세요."],
+      "先に BLE で本体に接続してください。": ["Connect via BLE first.", "请先连接 BLE。", "먼저 BLE로 연결하세요."],
+      "本体の応答を待っています…": ["Waiting for the robot…", "等待设备响应…", "로봇 응답 대기 중…"],
+      "応答がありません。対応するファームウェアか確認し、再取得してください。": ["No response. Check the firmware and refresh.", "无响应。请检查固件并重新读取。", "응답이 없습니다. 펌웨어를 확인하고 새로고침하세요."],
+      "本体の保存値と一致しています。": ["Matches the saved values.", "与保存值一致。", "저장값과 일치합니다."],
+      "調整中です。再起動後も使うには「本体に保存」を押してください。": ["Save to keep these angles after a restart.", "请保存以便重启后使用。", "재시작 후에도 유지하려면 저장하세요."],
+      "本体への保存に失敗しました。もう一度お試しください。": ["Could not save. Try again.", "保存失败，请重试。", "저장 실패. 다시 시도하세요."],
+      "「停止・中立」で脚が止まるのを待ってから、もう一度お試しください。": ["Stop and center, wait for the legs to stop, then try again.", "停止并复位，等待腿部停止后重试。", "중립으로 정지하고 다리가 멈추면 다시 시도하세요."],
+      "脚のドライバーの接続を確認してください。": ["Check the leg driver connection.", "请检查腿部驱动器连接。", "다리 드라이버 연결을 확인하세요."],
+      "調整できませんでした。補正値を再取得してください。": ["Adjustment failed. Refresh the angles.", "调整失败，请重新读取。", "조정 실패. 각도를 다시 읽으세요."],
+      "送信に失敗しました。補正値を再取得してください。": ["Send failed. Refresh the angles.", "发送失败，请重新读取。", "전송 실패. 각도를 다시 읽으세요."],
+      "脚の調整には BLE 通知に対応した YadokariBot が必要です。": ["Leg trim requires a robot with BLE notifications.", "腿部调整需要支持 BLE 通知的设备。", "다리 조정에는 BLE 알림 지원이 필요합니다."],
+      "Web Bluetooth 非対応です。PC・Android は Chrome、iPhone は": ["Web Bluetooth unavailable. On PC or Android use Chrome. On iPhone use", "不支持 Web Bluetooth。电脑或安卓请用 Chrome，iPhone 请用", "Web Bluetooth 미지원. PC 및 Android는 Chrome, iPhone은"],
+      "で HTTPS の URL を開いてください。": ["to open this HTTPS URL.", "打开 HTTPS 地址。", "에서 HTTPS 주소를 여세요."],
+      "Bluetooth を使うには、このページを HTTPS で開いてください。": ["Open this page over HTTPS to use Bluetooth.", "请使用 HTTPS 打开此页面。", "HTTPS로 열어 주세요."],
+      "ネットワーク名（SSID）": ["Network name (SSID)", "网络名称（SSID）", "네트워크 이름 (SSID)"],
+      "iPhone の名前をそのまま入力": ["Network or hotspot name", "网络或热点名称", "네트워크 이름"],
+      "Wi-Fi のパスワード": ["Wi-Fi password", "Wi-Fi 密码", "Wi-Fi 비밀번호"],
+      "共有画面のパスワード": ["Hotspot password", "热点密码", "핫스팟 비밀번호"],
+      "本体に保存して接続を試す": ["Save and connect", "保存并连接", "저장 후 연결"],
+      "本体に保存して接続先を変更": ["Save and switch server", "保存并更换服务器", "저장 후 서버 변경"],
+      "会話サーバーの URL": ["Voice server URL", "对话服务器 URL", "대화 서버 URL"],
+      "iPhone でテザリングする場合は「インターネット共有」で「ほかの人の接続を許可」をオンにし、接続まで共有画面を開いてください。": ["For iPhone Personal Hotspot, enable Allow Others to Join and keep that screen open until connected.", "使用 iPhone 个人热点时，打开“允许其他人加入”，保持此界面直至连接成功。", "iPhone 개인용 핫스팟에서 다른 사람의 연결 허용을 켜고 연결될 때까지 화면을 열어 두세요."],
+      "本体に保存済みの Wi-Fi 設定を上書きします。BLE はペアリング認証がないため、周囲と接続先を確認してから送信してください。": ["This replaces the saved Wi-Fi settings. BLE has no pairing authentication. Check the robot and your surroundings before sending.", "将覆盖设备的 Wi-Fi 设置。BLE 无配对认证，发送前请确认设备和周围环境。", "저장된 Wi-Fi 설정을 덮어씁니다. BLE 페어링 인증이 없으므로 전송 전 로봇과 주변을 확인하세요."],
+      "本体から接続できる wss:// または ws:// の URL を入力してください。パスを省略すると /ws を使います。": ["Enter a wss:// or ws:// URL reachable by the robot. The default path is /ws.", "输入设备可访问的 wss:// 或 ws:// 地址。默认路径为 /ws。", "로봇이 접속할 수 있는 wss:// 또는 ws:// URL을 입력하세요. 기본 경로는 /ws입니다."],
+      "本体の接続先を上書きします。マイクがオンの場合、新しいサーバーに音声が送られます。本体は WSS でも証明書を検証しません。": ["This replaces the server. When the mic is on, audio goes to the new server. The robot does not verify certificates even with WSS.", "将覆盖服务器设置。开启麦克风后，声音将发送至新服务器。即使使用 WSS，设备也不验证证书。", "서버 설정을 덮어씁니다. 마이크가 켜져 있으면 새 서버로 음성이 전송됩니다. 로봇은 WSS에서도 인증서를 검증하지 않습니다."],
+      "本体に接続先の Wi-Fi を設定してください。": ["Set up Wi-Fi on the robot.", "请设置 Wi-Fi。", "Wi-Fi를 설정하세요."],
+      "ネットワークを探して IP アドレスを取得しています。": ["Looking for the network and obtaining an IP address.", "正在查找网络并获取 IP 地址。", "네트워크와 IP 주소를 찾는 중입니다."],
+      "SSID と電波の届く範囲を確認してください。2.4 GHz の Wi-Fi が必要です。iPhone では「互換性を優先」をお試しください。": ["Check the SSID and range. Use 2.4 GHz Wi-Fi. On iPhone try Maximize Compatibility.", "检查网络名称和范围。需使用 2.4 GHz 网络。iPhone 请尝试最大兼容性。", "SSID와 통신 범위를 확인하세요. 2.4 GHz Wi-Fi가 필요합니다. iPhone에서는 호환성 최대화를 사용하세요."],
+      "SSID とパスワードを確認し、もう一度接続を試してください。": ["Check the SSID and password and try again.", "请确认网络名称和密码后重试。", "SSID와 비밀번호를 확인하고 다시 연결하세요."],
+      "テザリングやルーターの状態を確認し、もう一度接続を試してください。": ["Check the hotspot or router and retry.", "请检查热点或路由器后重试。", "핫스팟 또는 라우터를 확인하고 다시 연결하세요."],
+      "初めて URL を設定した場合は、音声を使う前に本体を再起動してください。": ["After setting the URL for the first time, restart the robot before using audio.", "首次设置后请重启设备再使用语音。", "처음 URL을 설정한 후 음성 사용 전에 재시작하세요."],
+      "本体が Wi-Fi に接続すると、会話サーバーへの接続が始まります。": ["Server connection starts when Wi-Fi is ready.", "连接 Wi-Fi 后将连接服务器。", "Wi-Fi 연결 후 서버에 연결합니다."],
+      "接続が長引く場合は、通信回線とサーバーの URL を確認してください。": ["If this takes a while, check the network and server URL.", "连接时间过长时请检查网络和服务器地址。", "지연 시 네트워크와 서버 URL을 확인하세요."],
+      "サーバーに再接続しています。通信回線と URL、サーバーの稼働状況を確認してください。": ["Reconnecting. Check the network, URL and server.", "正在重连。请检查网络、网址和服务器。", "재연결 중입니다. 네트워크와 URL, 서버를 확인하세요."],
+      "この本体から接続状態を取得できません。ファームウェアを確認してください。": ["Cannot read status. Check the firmware.", "无法读取状态，请检查固件。", "상태 확인 불가. 펌웨어를 확인하세요."],
+      "本体に保存しました。": ["Saved to robot.", "已保存到设备。", "저장되었습니다."],
+      "本体への保存に失敗しました。もう一度送信してください。": ["Save failed. Send again.", "保存失败，请重新发送。", "저장 실패. 다시 전송하세요."],
+      "状態を読み取れません。設定を開き直すと再取得します。": ["Read failed. Reopen settings to retry.", "读取失败，请重新打开设置。", "읽기 실패. 설정을 다시 여세요."],
+      "接続状態を表示するには、対応するファームウェアが必要です。": ["Status requires compatible firmware.", "需使用支持状态显示的固件。", "상태 표시를 지원하는 펌웨어가 필요합니다."],
+      "送信しました。本体での保存と接続は未確認です。": ["Sent. Save and connection unconfirmed.", "已发送，保存和连接尚未确认。", "전송됨. 저장과 연결은 미확인 상태입니다."],
+      "送信しました。本体への保存を確認中…": ["Sent. Checking save…", "已发送，正在确认保存…", "전송됨. 저장 확인 중…"],
+      "保存を確認できませんでした。もう一度送信してください。": ["Save unconfirmed. Send again.", "无法确认保存，请重发。", "저장 미확인. 다시 전송하세요."],
+      "本体に送信中…": ["Sending…", "发送中…", "전송 중…"],
+      "変更はまだ本体に送信されていません。": ["Changes have not been sent.", "更改尚未发送。", "아직 전송되지 않았습니다."],
+      "パスワードは半角英数字・記号で 8〜63 文字入力してください。": ["Use 8–63 printable ASCII characters.", "密码需为 8–63 个可打印 ASCII 字符。", "비밀번호는 ASCII 문자 8~63자로 입력하세요."],
+      "ws:// または wss:// で始まる URL を入力してください。": ["Enter a ws:// or wss:// URL.", "请输入 ws:// 或 wss:// 地址。", "ws:// 또는 wss:// URL을 입력하세요."],
+      "ユーザー名・パスワードや # を含む URL は使えません。": ["Remove credentials and # from the URL.", "地址不能含有用户名、密码或 #。", "URL에 사용자 이름, 비밀번호, #을 넣지 마세요."],
+      "ホスト名とポート番号（1〜65535）を確認してください。": ["Check the hostname and port (1–65535).", "请检查主机名和端口（1–65535）。", "호스트와 포트(1~65535)를 확인하세요."],
+      "ポート番号は 1〜65535 で指定してください。": ["Use port 1–65535.", "端口范围为 1–65535。", "포트는 1~65535입니다."],
+      "ホスト名または IPv4 アドレスを指定してください。": ["Use a hostname or IPv4 address.", "请输入主机名或 IPv4 地址。", "호스트 이름 또는 IPv4 주소를 입력하세요."],
+      "ホスト名とパス（クエリを含む）はそれぞれ 127 バイト以内にしてください。": ["Limit host and path (including query) to 127 bytes each.", "主机名和路径（含查询）各限 127 字节。", "호스트와 경로(쿼리 포함)는 각각 127바이트 이내입니다."],
+      "設定の送信に失敗しました。BLE 接続を確認して再度お試しください。": ["Send failed. Check BLE and try again.", "发送失败，请检查 BLE 后重试。", "전송 실패. BLE 연결을 확인하세요."],
+      "送信先": ["Target", "目标", "대상"],
+      "名前のない機器（接続先を確認してください）": ["Unnamed device (verify target)", "未命名设备（请确认）", "이름 없음 (대상 확인 필요)"],
+      "YadokariBot の機能を確認できないため、設定を送信できません。": ["Robot not verified. Settings disabled.", "无法确认设备，设置已禁用。", "로봇을 확인할 수 없어 설정할 수 없습니다."],
+      "録音中": ["Recording", "录音中", "녹음 중"],
+      "音量未反映": ["Not applied", "未生效", "미적용"],
+      "言語 / Language": ["Language", "语言 / Language", "언어 / Language"],
+      "SSID は 1〜32 バイトで入力してください。縦棒（|）と改行は使えません。": ["Use 1–32 bytes without | or newlines.", "请输入 1–32 字节，不可含 | 或换行。", "1~32바이트로 입력하세요. | 및 줄바꿈은 사용할 수 없습니다."],
+    };
+    const languages = ["ja", "en", "zh", "ko"];
+    const language = byId("language");
+    let locale = 0;
+    function t(key) {
+      return translations[key]?.[locale - 1] || key;
+    }
+    // Capture the original labels once. Changing language leaves the current
+    // connection, keyboard focus, inputs and robot responses intact.
+    const labels = new Map();
+    function localText(node, key) {
+      labels.set(node, key);
+      node.textContent = typeof key === "function" ? key() : t(key);
+    }
+    function indexLabels(root) {
+      for (const child of root.childNodes) {
+        if (child.nodeType === 3 && translations[child.data.trim()]) {
+          const original = child.data;
+          labels.set(child, () => original.replace(original.trim(), t(original.trim())));
+        } else if (child.nodeType === 1) indexLabels(child);
+      }
+    }
+    function changeLanguage(code) {
+      locale = languages.indexOf(languages.includes(code) ? code : "en");
+      document.documentElement.lang = language.value = languages[locale];
+      for (const [node, key] of labels) localText(node, key);
+      for (const [node, attr, original] of attributes) node.setAttribute(attr, t(original));
+      showTarget();
+      updateLedLabels();
+      updateTrimLabels();
+      for (const group of settings) updateLamp(group, group.link.textContent, group.link.dataset.tone);
+    }
+    const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const RX_CHAR_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const TX_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+    const VOLUME_CHAR_UUID = "6e400004-b5a3-f393-e0a9-e50e24dcca9e";
+    const MIC_CHAR_UUID = "6e400005-b5a3-f393-e0a9-e50e24dcca9e";
+    const NETWORK_CHAR_UUID = "6e400006-b5a3-f393-e0a9-e50e24dcca9e";
+
+    const connectBtn = byId("connectBtn");
+    const micBtn = byId("micBtn");
+    const dot = byId("dot");
+    const statusText = byId("statusText");
+    const btWarn = byId("btWarn");
+    const stickZone = byId("stickZone");
+    const stickKnob = byId("stickKnob");
+    const vxVal = byId("vxVal");
+    const omVal = byId("omVal");
+    const logEl = byId("log");
+    const wifiPanel = byId("wifiPanel");
+    const wifiSsid = byId("wifiSsid");
+    const wifiPass = byId("wifiPass");
+    const wifiSend = byId("wifiSend");
+    const wsPanel = byId("wsPanel");
+    const wsUrl = byId("wsUrl");
+    const wsSend = byId("wsSend");
+    const wifiSettings = {
+      prefix: "WIFI ", controls: [wifiSsid, wifiPass, wifiSend],
+      status: byId("wifiStatus"),
+      name: "Wi-Fi", link: byId("wifiLink"), hint: byId("wifiHint"),
+      states: [
+        ["未設定", "", "本体に接続先の Wi-Fi を設定してください。"],
+        ["接続中", "wait", "ネットワークを探して IP アドレスを取得しています。"],
+        ["接続済み", "ok"],
+        ["SSID未検出", "error", "SSID と電波の届く範囲を確認してください。2.4 GHz の Wi-Fi が必要です。iPhone では「互換性を優先」をお試しください。"],
+        ["接続失敗", "error", "SSID とパスワードを確認し、もう一度接続を試してください。"],
+        ["切断", "error", "テザリングやルーターの状態を確認し、もう一度接続を試してください。"]
+      ]
+    };
+    const wsSettings = {
+      prefix: "WS ", controls: [wsUrl, wsSend],
+      status: byId("wsStatus"),
+      name: "WebSocket", link: byId("wsLink"), hint: byId("wsHint"),
+      states: [
+        ["未設定", "", "初めて URL を設定した場合は、音声を使う前に本体を再起動してください。"],
+        ["Wi-Fi待ち", "wait", "本体が Wi-Fi に接続すると、会話サーバーへの接続が始まります。"],
+        ["接続中", "wait", "接続が長引く場合は、通信回線とサーバーの URL を確認してください。"],
+        ["接続済み", "ok"],
+        ["再接続中", "wait", "サーバーに再接続しています。通信回線と URL、サーバーの稼働状況を確認してください。"]
+      ]
+    };
+    const settings = [wifiSettings, wsSettings];
+
+    const encoder = new TextEncoder();
+    let bleDevice = null;
+    let rxChar = null;
+    let writer = null;
+    let writeDone = null;
+    let queuedCommands = [];
+    let network = null;
+    let inputDevice = null;
+
+    if (window.isSecureContext === false) {
+      localText(btWarn, "Bluetooth を使うには、このページを HTTPS で開いてください。");
+      btWarn.style.display = "block";
+      connectBtn.disabled = true;
+    } else if (!navigator.bluetooth) {
+      btWarn.style.display = "block";
+      connectBtn.disabled = true;
+    }
+
+    function addLog(msg) {
+      const t = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+      logEl.textContent = `[${t}] ${msg}\n` + logEl.textContent.slice(0, 600);
+    }
+
+    const app = byId("app");
+    const drawer = byId("drawer");
+    const tabs = document.querySelectorAll("#tabs button");
+    let noticeTimer;
+    function notify(text) {
+      const notice = byId("notice");
+      notice.textContent = t(text);
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { notice.textContent = ""; }, 4500);
+    }
+    function releaseControls() {
+      stopDrive();
+      endTalk();
+    }
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        releaseControls();
+        app.dataset.tab = tab.dataset.tab;
+        for (const item of tabs) item.setAttribute("aria-pressed", item === tab);
+      });
+    }
+    byId("openSettings").addEventListener("click", () => {
+      releaseControls();
+      refreshNetwork();
+      drawer.showModal();
+    });
+    byId("closeSettings").addEventListener("click", () => drawer.close());
+    drawer.addEventListener("click", e => {
+      if (e.target === drawer && e.clientX < drawer.getBoundingClientRect().left) drawer.close();
+    });
+    drawer.addEventListener("close", () => {
+      trimPanel.open = false;
+      if (!bleDevice) reconnectLater();
+    });
+    window.addEventListener("resize", releaseControls);
+
+    // Store only local control preferences and the optional browser device ID.
+    // Never persist network settings, connection tokens or draft input.
+    function preference(key, value) {
+      try {
+        const name = "yadokari." + key;
+        if (value === undefined) return localStorage.getItem(name);
+        if (value === null) localStorage.removeItem(name);
+        else localStorage.setItem(name, value);
+        return true;
+      } catch { return false; }
+    }
+    for (const key of ["flipX", "flipY", "swapXY"]) {
+      const box = byId(key);
+      box.checked = preference(key) === "1";
+      box.addEventListener("change", () => preference(key, box.checked ? "1" : "0"));
+    }
+    const remember = byId("remember");
+    const chooseDevice = byId("chooseDevice");
+    const canRecall = !!navigator.bluetooth?.getDevices;
+    let savedId = preference("device");
+    let reconnectTimer;
+    let autoPaused = false;
+    let targetVerified = false;
+    function showTarget() {
+      const id = bleDevice?.id;
+      byId("targetName").textContent = bleDevice ? bleDevice.name || "BLE" : t("未接続");
+      byId("targetInfo").textContent = id ? "ID  " + id : "";
+      chooseDevice.disabled = !navigator.bluetooth || window.isSecureContext === false || connectBtn.disabled;
+      remember.checked = !!savedId && (!id || id === savedId);
+      remember.disabled = !canRecall || (!remember.checked && !(id && targetVerified));
+      byId("rememberHint").textContent = t(!canRecall ? "このブラウザでは毎回機体を選択してください。" :
+        savedId ? "保存した機体に自動接続します。" : "自動接続はこのブラウザでのみ有効です。");
+    }
+    remember.addEventListener("change", () => {
+      const next = remember.checked ? bleDevice?.id : null;
+      if (preference("device", next)) savedId = next;
+      else notify("保存失敗");
+      clearTimeout(reconnectTimer);
+      autoPaused = false;
+      showTarget();
+    });
+    function reconnectLater() {
+      if (autoPaused || !savedId || !canRecall || document.hidden) return;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(recallTarget, 4000);
+    }
+    async function recallTarget() {
+      if (autoPaused || !savedId || !canRecall || bleDevice || connectBtn.disabled || drawer.open || document.hidden) return;
+      try {
+        const devices = await navigator.bluetooth.getDevices();
+        const target = devices.find(d => d.id === savedId);
+        if (target && !bleDevice && !connectBtn.disabled && !drawer.open && !document.hidden) await connect(target);
+      } catch { addLog("BLE: device list unavailable"); }
+    }
+
+    function setConnectedUI(connected) {
+      dot.classList.toggle("connected", connected);
+      connectBtn.classList.toggle("connected", connected);
+      for (const btn of document.querySelectorAll(".btn-action, .btn-face")) btn.disabled = !connected;
+      localText(statusText, connected ? "BLE 接続済み" : "BLE 未接続");
+      localText(byId("connectLabel"), connected ? "切断" : "BLE 接続");
+      showTarget();
+      if (!connected) {
+        for (const group of settings) {
+          clearPendingSave(group);
+          group.sequence = null;
+          showLink(group, ["未確認"]);
+          showSettings(group, false, "先に BLE で本体に接続してください。");
+        }
+      }
+    }
+    setConnectedUI(false);
+
+    function showSettings(group, enabled, message, error = false) {
+      for (const control of group.controls) control.disabled = !enabled;
+      localText(group.status, message);
+      group.status.classList.toggle("error", error);
+    }
+
+    function clearInputs() {
+      wifiSsid.value = "";
+      wifiPass.value = "";
+      wsUrl.value = "";
+    }
+
+    function showLink(group, [label, tone = "", hint = ""]) {
+      updateLamp(group, t(label), tone);
+      if (group.link.textContent !== t(label) && label !== "未確認") addLog(group.name + " " + t(label));
+      localText(group.link, label);
+      group.link.dataset.tone = tone;
+      localText(group.hint, hint);
+    }
+    function updateLamp(group, label, tone) {
+      const lamp = byId(group === wifiSettings ? "wifiDot" : "wsDot");
+      lamp.dataset.tone = tone;
+      lamp.parentElement.title = group.name + " " + t(label);
+      lamp.parentElement.setAttribute("aria-label", lamp.parentElement.title);
+    }
+
+    function clearPendingSave(group) {
+      clearTimeout(group.pending?.timer);
+      group.pending = null;
+    }
+
+    function unavailable(message) {
+      for (const group of settings) {
+        group.sequence = null;
+        showLink(group, ["取得不可", "", message]);
+      }
+    }
+
+    // v1: version, Wi-Fi, WebSocket, then (save sequence, result) for each.
+    // Each sequence changes only after the bot attempts to save that setting.
+    function updateNetwork(value) {
+      if (value?.byteLength !== 7 || value.getUint8(0) !== 1 ||
+          settings.some((group, i) => !group.states[value.getUint8(1 + i)] || value.getUint8(4 + i * 2) > 2)) {
+        return unavailable("この本体から接続状態を取得できません。ファームウェアを確認してください。");
+      }
+      settings.forEach((group, i) => {
+        showLink(group, group.states[value.getUint8(1 + i)]);
+        group.sequence = value.getUint8(3 + i * 2);
+        const result = value.getUint8(4 + i * 2);
+        if (!group.pending || group.pending.sequence === group.sequence || !result) return;
+        clearPendingSave(group);
+        showSettings(group, true, result === 1
+          ? "本体に保存しました。"
+          : "本体への保存に失敗しました。もう一度送信してください。", result !== 1);
+      });
+    }
+
+    async function readNetwork(current) {
+      try {
+        const value = await current.channel.readValue();
+        if (network === current) updateNetwork(value);
+      } catch {
+        if (network === current) unavailable("状態を読み取れません。設定を開き直すと再取得します。");
+      }
+    }
+
+    function refreshNetwork() {
+      const current = network;
+      if (!current || connectBtn.disabled) return;
+      if (current.reading) return current.reading;
+      // Leave GATT free for the next stick update and its final stop.
+      if (writer || stickTimer !== null || ptt) return;
+      current.reading = readNetwork(current).finally(() => { current.reading = null; });
+      return current.reading;
+    }
+
+    async function connectNetwork(service) {
+      const device = bleDevice;
+      let channel;
+      try {
+        channel = await service.getCharacteristic(NETWORK_CHAR_UUID);
+      } catch {
+        if (device === bleDevice) unavailable("接続状態を表示するには、対応するファームウェアが必要です。");
+        return;
+      }
+      if (device !== bleDevice || !device.gatt.connected) return;
+      const current = network = { channel };
+      current.changed = () => {
+        if (network === current) updateNetwork(channel.value);
+      };
+      channel.addEventListener("characteristicvaluechanged", current.changed);
+      try {
+        await channel.startNotifications();
+      } catch {
+        // Some Web Bluetooth clients support reads only.
+        if (network === current) current.poll = setInterval(refreshNetwork, 3000);
+      }
+      if (network === current) await readNetwork(current);  // RX is still disabled during discovery.
+    }
+
+    function sentSettings(group, pending) {
+      // A save notification can arrive before writeValueWithResponse resolves.
+      if (pending !== group.pending) return;
+      if (!pending) return showSettings(group, true, "送信しました。本体での保存と接続は未確認です。");
+      showSettings(group, false, "送信しました。本体への保存を確認中…");
+      pending.timer = setTimeout(async () => {
+        await refreshNetwork();
+        if (group.pending !== pending) return;
+        clearPendingSave(group);
+        showSettings(group, true, "保存を確認できませんでした。もう一度送信してください。", true);
+      }, 4000);
+    }
+
+    function settingsFor(cmd) {
+      return settings.find(group => cmd.startsWith(group.prefix));
+    }
+
+    function sendSettings(group, payload) {
+      stopDrive();
+      showSettings(group, false, "本体に送信中…");
+      sendCommand(group.prefix + payload);
+    }
+
+    wifiPanel.addEventListener("focusin", () => stopDrive());
+    wsPanel.addEventListener("focusin", () => stopDrive());
+    for (const panel of [wifiPanel, wsPanel]) {
+      panel.addEventListener("toggle", () => { if (panel.open) refreshNetwork(); });
+    }
+    for (const group of settings) {
+      for (const input of group.controls.slice(0, -1)) {
+        input.addEventListener("input", () => {
+          if (!input.disabled) showSettings(group, true, "変更はまだ本体に送信されていません。");
+        });
+      }
+    }
+    wifiSsid.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) wifiPass.focus();
+    });
+    wifiPass.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) wifiPass.blur();
+    });
+    wifiSend.addEventListener("click", () => {
+      if (!rxChar || connectBtn.disabled || wifiSend.disabled) return;
+      if (!bleDevice.gatt.connected) return clearConnection();
+      // Preserve exact UTF-8 bytes, including spaces. Only the first pipe is a delimiter.
+      const ssid = wifiSsid.value;
+      const pass = wifiPass.value;
+      if (!ssid || encoder.encode(ssid).length > 32 || /[|\0\r\n]/.test(ssid)) {
+        showSettings(wifiSettings, true, "SSID は 1〜32 バイトで入力してください。縦棒（|）と改行は使えません。", true);
+        return;
+      }
+      if (!/^[\x20-\x7E]{8,63}$/.test(pass)) {
+        showSettings(wifiSettings, true, "パスワードは半角英数字・記号で 8〜63 文字入力してください。", true);
+        return;
+      }
+      sendSettings(wifiSettings, `${ssid}|${pass}`);
+    });
+
+    wsUrl.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) wsUrl.blur();
+    });
+    wsSend.addEventListener("click", () => {
+      if (!rxChar || connectBtn.disabled || wsSend.disabled) return;
+      if (!bleDevice.gatt.connected) return clearConnection();
+      const invalid = message => showSettings(wsSettings, true, message, true);
+      const raw = wsUrl.value.trim();
+      // URL normalizes a missing path to "/". Keep an explicit "/" distinct.
+      const authority = /^wss?:\/\/([^/?#]+)/i.exec(raw);
+      if (!authority || /[\s\x00-\x1f\x7f\\]/.test(raw)) {
+        return invalid("ws:// または wss:// で始まる URL を入力してください。");
+      }
+      if (authority[1].includes("@") || raw.includes("#")) {
+        return invalid("ユーザー名・パスワードや # を含む URL は使えません。");
+      }
+      let url;
+      try {
+        url = new URL(raw);
+      } catch {
+        return invalid("ホスト名とポート番号（1〜65535）を確認してください。");
+      }
+      if (url.port === "0" || authority[1].endsWith(":")) {
+        return invalid("ポート番号は 1〜65535 で指定してください。");
+      }
+      if (url.hostname.includes(":") || url.hostname.includes("|")) {
+        return invalid("ホスト名または IPv4 アドレスを指定してください。");
+      }
+      const port = url.port || (url.protocol === "wss:" ? "443" : "80");
+      const path = (raw[authority[0].length] === "/" ? url.pathname : "/ws") + url.search;
+      if (encoder.encode(url.hostname).length > 127 || encoder.encode(path).length > 127) {
+        return invalid("ホスト名とパス（クエリを含む）はそれぞれ 127 バイト以内にしてください。");
+      }
+      // Keep the scheme even for nonstandard ports so the bot sets TLS explicitly.
+      sendSettings(wsSettings, `${url.protocol}//${url.hostname}|${port}|${path}`);
+    });
+
+    // Only the bot knows the current offsets. Send one absolute change per reply.
+    const trimPanel = byId("trimPanel");
+    const trimState = byId("trimState");
+    const trimStatus = byId("trimStatus");
+    const trimLegs = byId("trimLegs");
+    const trimStop = byId("trimStop");
+    const trimRefresh = byId("trimRefresh");
+    const trimUndo = byId("trimUndo");
+    const trimReset = byId("trimReset");
+    const trimSave = byId("trimSave");
+    const trimStates = {
+      idle: ["未確認", "", "先に BLE で本体に接続してください。"],
+      pending: ["確認中", "wait", "本体の応答を待っています…"],
+      failed: ["未確認", "error", "応答がありません。対応するファームウェアか確認し、再取得してください。"],
+      S: ["保存済み", "ok", "本体の保存値と一致しています。"],
+      D: ["未保存", "wait", "調整中です。再起動後も使うには「本体に保存」を押してください。"],
+      E: ["保存失敗", "error", "本体への保存に失敗しました。もう一度お試しください。"],
+      B: ["動作中", "wait", "「停止・中立」で脚が止まるのを待ってから、もう一度お試しください。"],
+      U: ["利用不可", "error", "脚のドライバーの接続を確認してください。"],
+      I: ["入力エラー", "error", "調整できませんでした。補正値を再取得してください。"]
+    };
+    let trimReady = false, pendingTrim = null, trimValues = null;
+    const trimRows = [["FL", "左前"], ["FR", "右前"], ["RL", "左後"], ["RR", "右後"]].map(([leg, name], i) => {
+      const label = document.createElement("span");
+      label.textContent = name + " ";
+      const channel = document.createElement("small");
+      channel.textContent = "CH" + i;
+      label.append(channel);
+      trimLegs.append(label);
+      function stepButton(delta, text) {
+        const button = document.createElement("button");
+        button.textContent = text;
+        button.dataset.leg = name;
+        button.addEventListener("click", () => requestTrim(leg + " " + (trimValues[i] + delta)));
+        trimLegs.append(button);
+        return button;
+      }
+      const close = stepButton(-1, "− 閉じる");
+      const angle = document.createElement("strong");
+      trimLegs.append(angle);
+      return { close, angle, open: stepButton(1, "開く ＋") };
+    });
+
+    function updateTrimLabels() {
+      for (const {close, open} of trimRows) {
+        for (const btn of [close, open]) btn.setAttribute("aria-label", t(btn.dataset.leg) + " " + btn.textContent + " 1°");
+      }
+    }
+
+    function showTrim(state, values = null, message = "") {
+      if (state !== "pending" && pendingTrim) {
+        clearTimeout(pendingTrim.timer);
+        pendingTrim = null;
+        // Never send an expired adjustment or save behind a slow BLE write.
+        queuedCommands = queuedCommands.filter(cmd => !cmd.startsWith("TRIM "));
+      }
+      const [label, tone, hint] = trimStates[state];
+      localText(trimState, label);
+      trimState.dataset.tone = tone;
+      localText(trimStatus, message || hint);
+      trimStatus.classList.toggle("error", tone === "error");
+      trimValues = values;
+      const enabled = values && !pendingTrim && state !== "I";
+      trimRows.forEach(({ close, angle, open }, i) => {
+        const value = values?.[i];
+        angle.textContent = values ? (value > 0 ? "+" : "") + value + "°" : "—";
+        close.disabled = !enabled || value <= -15;
+        open.disabled = !enabled || value >= 15;
+      });
+      trimStop.disabled = !trimReady;
+      trimRefresh.disabled = !trimReady || !!pendingTrim;
+      trimUndo.disabled = trimSave.disabled = !enabled || state === "S";
+      trimReset.disabled = !enabled || !values.some(Boolean);
+    }
+
+    function requestTrim(command) {
+      if (!trimPanel.open || !trimReady || !rxChar || connectBtn.disabled || pendingTrim) return;
+      if (!bleDevice.gatt.connected) return clearConnection();
+      stopDrive();
+      pendingTrim = { timer: setTimeout(() => showTrim("failed"), 3000) };
+      showTrim("pending", trimValues);
+      sendCommand("TRIM " + command);
+    }
+
+    function updateTrim(text) {
+      const frame = /^(U?TRIM) ([SDEBUI])(?:[+-]\d{2}){4}$/.exec(text);
+      if (!trimReady || !frame) return;
+      const [, source, state] = frame;
+      // A USB update or a report before our write starts cannot acknowledge this command.
+      if (pendingTrim && (source === "UTRIM" || queuedCommands.some(cmd => cmd.startsWith("TRIM ")))) return;
+      const values = text.match(/[+-]\d{2}/g).map(Number);
+      if (values.some(value => Math.abs(value) > 15)) return;
+      showTrim(state, state === "U" ? null : values);
+    }
+    showTrim("idle");
+    trimPanel.addEventListener("toggle", () => requestTrim("GET"));
+    trimStop.addEventListener("click", () => {
+      clearDriveInput();
+      sendCommand("N");
+    });
+    trimRefresh.addEventListener("click", () => requestTrim("GET"));
+    trimUndo.addEventListener("click", () => requestTrim("UNDO"));
+    trimReset.addEventListener("click", () => requestTrim("RESET"));
+    trimSave.addEventListener("click", () => requestTrim("SAVE"));
+
+    // PIX carries a complete preset or 15 palette indices in one BLE write.
+    const ledControls = byId("ledControls");
+    const ledStatus = byId("ledStatus");
+    const ledPalette = byId("ledPalette");
+    const ledPixels = byId("ledPixels");
+    // Keep the original translation keys even when the status updates before the pads.
+    const ledPresets = new Map(Array.from(ledControls.querySelectorAll("[data-preset]"),
+      btn => [btn, btn.textContent.trim()]));
+    const colors = [
+      ["消灯", "transparent"], ["白", "#fff"], ["赤", "#ff586a"], ["オレンジ", "#ff9942"],
+      ["黄", "#ffdc50"], ["緑", "#48ed92"], ["水色", "#38e8ff"], ["青", "#579cff"],
+      ["紫", "#bb88ff"], ["ピンク", "#ff70bf"]
+    ];
+    const pixels = Array(15).fill(0);
+    let selectedColor = 1;
+    let lastSentMode = "OFF";
+
+    function showLeds(mode, status) {
+      const manual = /^[0-9]{15}$/.test(mode);
+      let label = "全消灯";
+      for (const [btn, name] of ledPresets) {
+        const active = mode === btn.dataset.preset;
+        btn.setAttribute("aria-pressed", active);
+        if (active) label = name;
+      }
+      for (let i = 0; i < pixels.length; i++) {
+        const btn = ledPixels.children[i];
+        pixels[i] = manual ? Number(mode[i]) : 0;
+        const [, color] = colors[pixels[i]];
+        btn.style.setProperty("--led", color);
+
+        btn.setAttribute("aria-pressed", pixels[i] !== 0);
+      }
+      updateLedLabels();
+      const count = pixels.filter(Boolean).length;
+      localText(ledStatus, status || (count ? () => count + " / " + pixels.length + " " + t("点灯") : label));
+    }
+    function updateLedLabels() {
+      for (let i = 0; i < pixels.length; ++i) {
+        ledPixels.children[i].setAttribute("aria-label", "LED " + (i + 1) + " " + t(colors[pixels[i]][0]));
+      }
+    }
+
+    function sendLeds(mode) {
+      if (!rxChar || connectBtn.disabled || ledControls.disabled) return;
+      if (mode === "0".repeat(pixels.length)) mode = "OFF";
+      showLeds(mode);
+      sendCommand(`PIX ${mode}`);
+    }
+
+    colors.forEach(([name, color], index) => {
+      if (!index) return;
+      const btn = document.createElement("button");
+      btn.title = name;
+      btn.setAttribute("aria-label", name);
+      btn.style.setProperty("--led", color);
+      btn.setAttribute("aria-pressed", selectedColor === index);
+      btn.addEventListener("click", () => {
+        ledPalette.children[selectedColor - 1].setAttribute("aria-pressed", false);
+        selectedColor = index;
+        btn.setAttribute("aria-pressed", true);
+      });
+      ledPalette.append(btn);
+    });
+
+    pixels.forEach((_, i) => {
+      const btn = document.createElement("button");
+      btn.textContent = i + 1;
+      btn.addEventListener("click", () => {
+        pixels[i] = pixels[i] ? 0 : selectedColor;
+        sendLeds(pixels.join(""));
+      });
+      ledPixels.append(btn);
+    });
+    for (const btn of ledPresets.keys()) btn.addEventListener("click", () => sendLeds(btn.dataset.preset));
+    byId("ledFill").addEventListener("click", () => sendLeds(String(selectedColor).repeat(pixels.length)));
+    byId("ledOff").addEventListener("click", () => sendLeds("OFF"));
+    showLeds("OFF", "未接続");
+
+    // TX reads contain the LED state. Notifications also carry trim replies.
+    let txChar = null;
+    function showLedValue(text) {
+      if (text === "PIX ERROR") {
+        ledControls.disabled = true;
+        localText(ledStatus, "LEDへの書き込み失敗・再試行中");
+      } else if (/^PIX (OFF|GAMING|COMET|BREATHE|CANDLE|[0-9]{15})$/.test(text)) {
+        lastSentMode = text.slice(4);
+        ledControls.disabled = false;
+        if (!queuedCommands.some(cmd => cmd.startsWith("PIX "))) showLeds(lastSentMode);
+      }
+    }
+    function txChanged(event) {
+      if (event.target !== txChar) return;
+      const text = new TextDecoder().decode(txChar.value);
+      if (text.startsWith("PIX ")) showLedValue(text);
+      else updateTrim(text);
+    }
+    async function connectTx(service) {
+      let notifications = false;
+      ledControls.disabled = true;
+      showLeds("OFF", "LEDの状態を取得できません");
+      try {
+        const tx = await service.getCharacteristic(TX_CHAR_UUID);
+        if (!bleDevice?.gatt.connected) return false;
+        txChar = tx;
+        // Voice and BLE changes share the same applied pattern. Older devices only support reads.
+        try {
+          tx.addEventListener("characteristicvaluechanged", txChanged);
+          await tx.startNotifications();
+          notifications = true;
+        } catch (err) {
+          addLog(`TX notifications: ${err.message || err}`);
+        }
+        const value = await tx.readValue();
+        if (tx === txChar) showLedValue(new TextDecoder().decode(value));
+      } catch (err) {
+        addLog(`LED: ${err.message || err}`);
+      }
+      return notifications;
+    }
+
+    const volumeSlider = byId("volumeSlider");
+    const volumeValue = byId("volumeValue");
+    let volumeChar = null;
+    let lastSentVolume;
+    let volumeTimer = null;
+
+    async function readVolume(service) {
+      try {
+        const characteristic = await service.getCharacteristic(VOLUME_CHAR_UUID);
+        const data = await characteristic.readValue();
+        if (!data.byteLength) return { percent: null, status: "スピーカーなし" };
+        if (data.byteLength === 1 && data.getUint8(0) <= 100) return { percent: data.getUint8(0), characteristic };
+      } catch (err) {
+        addLog(`Volume: ${err.message || err}`);
+      }
+      return { percent: null, status: "音量を取得できません" };
+    }
+
+    function showVolume(percent, status = "") {
+      volumeSlider.disabled = percent === null;
+      volumeSlider.value = percent ?? volumeSlider.defaultValue;
+      byId("volumeMeter").style.setProperty("--level", (percent ?? 0) + "%");
+      byId("speaker").classList.toggle("muted", percent === 0);
+      const label = status || (percent === 0 ? "0%（消音）" : `${percent}%`);
+      localText(volumeValue, () => {
+        volumeSlider.setAttribute("aria-valuetext", t(label));
+        return percent === 0 ? "0%" : t(label);
+      });
+    }
+
+    // Confirm the last drag against the robot. Don't poll during driving,
+    // speech or another edit. Never replay a volume write on a mismatch.
+    let volumeCheck;
+    function verifyVolume(retries = 5) {
+      clearTimeout(volumeCheck);
+      volumeCheck = setTimeout(() => {
+        if (!volumeChar || volumeTimer !== null || connectBtn.disabled) return;
+        if (stickTimer !== null || ptt || writer) return verifyVolume(retries);
+        sendCommand("READ VOL " + retries);
+      }, 250);
+    }
+
+    // Sample the latest position during a drag and flush the final change immediately.
+    function flushVolume() {
+      if (volumeTimer === null) return;
+      clearTimeout(volumeTimer);
+      volumeTimer = null;
+      sendCommand(`VOL ${volumeSlider.value}`);
+    }
+    volumeSlider.addEventListener("input", () => {
+      if (!rxChar || connectBtn.disabled || volumeSlider.disabled) return;
+      clearTimeout(volumeCheck);
+      showVolume(volumeSlider.valueAsNumber);
+      if (volumeTimer === null) volumeTimer = setTimeout(flushVolume, 100);
+    });
+    volumeSlider.addEventListener("change", flushVolume);
+
+    // The device reports permission to capture, even while the speaker owns I2S.
+    let micChar = null;
+    let micOn = null;
+    let pendingMic = null;
+
+    // PTT shares the mic characteristic with continuous input. Never infer
+    // recording from a successful write, or toggle continuous mode during a hold.
+    const pttBtn = byId("pttBtn");
+    let ptt = null;
+    function renderTalk() {
+      const phase = ptt?.phase || "idle";
+      const labels = { starting: "応答待ち", live: "話せます", ending: "終了中" };
+      pttBtn.dataset.phase = phase;
+      if (phase === "ending") localText(micBtn, "終了確認中");
+      else if (ptt) localText(micBtn, phase === "live" ? "録音中" : "マイク OFF");
+      else if (!pendingMic && micOn === false) localText(micBtn, "マイク OFF");
+      localText(byId("pttLabel"), labels[phase] || "押して話す");
+      pttBtn.disabled = ptt ? phase === "ending" : micOn !== false || !!pendingMic;
+      micBtn.disabled = !!ptt || !!pendingMic || micOn === null;
+      localText(byId("micState"), phase === "ending" ? "終了確認中" : phase === "live" ? "離すと送信" :
+        pendingMic ? "切り替え中…" : micOn === null ? "利用不可" : micOn && !ptt ? "常時 ON" : "ミュート");
+    }
+    function clearPtt() {
+      clearTimeout(ptt?.timer);
+      ptt = null;
+      renderTalk();
+    }
+    function beginTalk(source) {
+      if (ptt || !rxChar || connectBtn.disabled || micOn !== false || pendingMic || drawer.open) return;
+      const session = ptt = { source, phase: "starting" };
+      stopDrive();
+      renderTalk();
+      sendCommand("PTT 1");
+      watchTalk(session);
+    }
+    function watchTalk(session) {
+      clearTimeout(session.timer);
+      session.timer = setTimeout(() => {
+        if (ptt !== session) return;
+        // Serialize the fallback read with writes and network polling.
+        sendCommand("READ MIC");
+      }, 1000);
+    }
+    function endTalk() {
+      if (!ptt || ptt.phase === "ending") return;
+      const unsent = queuedCommands.includes("PTT 1");
+      queuedCommands = queuedCommands.filter(cmd => cmd !== "PTT 1" && cmd !== "READ MIC");
+      if (unsent) return clearPtt();
+      clearTimeout(ptt.timer);
+      ptt.phase = "ending";
+      renderTalk();
+      sendCommand("PTT 0");
+    }
+    function talkFailed() {
+      clearPtt();
+      showMic(null, "状態未確認");
+      micBtn.disabled = false; // A tap will explicitly mute, never unmute.
+      notify("録音状態が不明です。マイクをミュートしてください。");
+    }
+    pttBtn.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || pttBtn.disabled || ptt) return;
+      e.preventDefault();
+      pttBtn.setPointerCapture(e.pointerId);
+      beginTalk(e.pointerId);
+    });
+    pttBtn.addEventListener("contextmenu", e => e.preventDefault());
+    for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      pttBtn.addEventListener(event, e => { if (ptt?.source === e.pointerId) endTalk(); });
+    }
+
+    function showMic(on, status = "") {
+      if (pendingMic) {
+        clearTimeout(pendingMic.timer);
+        // Never send an expired unmute. A pending mute should still reach the device.
+        queuedCommands = queuedCommands.filter(cmd => cmd !== "MIC 1");
+        pendingMic = null;
+      }
+      micOn = on;
+      renderTalk();
+      micBtn.classList.toggle("active", on === true);
+      localText(micBtn, status || (on ? "マイク ON" : "マイク OFF"));
+      if (status) localText(byId("micState"), status === "未接続" ? "未接続" : "利用不可");
+    }
+
+    function showMicValue(value, readBack = false) {
+      if (ptt) {
+        const valid = value?.byteLength === 1 && value.getUint8(0) <= 1;
+        const active = valid && value.getUint8(0) === 1;
+        if (ptt.phase === "ending") {
+          // A notification from before the release write cannot acknowledge it.
+          if (queuedCommands.includes("PTT 0")) return;
+          if (valid && !active) clearPtt();
+          else if (readBack) return talkFailed();
+          else return;
+        } else if (active) {
+          clearTimeout(ptt.timer);
+          ptt.phase = "live";
+          renderTalk();
+          ptt.timer = setTimeout(endTalk, 30000);
+          return;
+        } else {
+          if (ptt.phase === "starting" && !readBack && valid) return;
+          if (ptt.phase === "starting") notify("録音を開始できませんでした。");
+          return endTalk();
+        }
+      }
+      if (!value.byteLength) return showMic(null, "未登録・未準備");
+      if (value.byteLength !== 1 || value.getUint8(0) > 1) return showMic(null, "状態取得失敗");
+      const on = value.getUint8(0) === 1;
+      // A late notification for the previous command cannot confirm a retry.
+      if (!pendingMic || pendingMic.on === on) showMic(on);
+    }
+
+    function micChanged(event) {
+      if (event.target === micChar) showMicValue(micChar.value);
+    }
+
+    async function connectMic(service) {
+      try {
+        const characteristic = await service.getCharacteristic(MIC_CHAR_UUID);
+        if (!bleDevice?.gatt.connected) return;
+        micChar = characteristic;
+        characteristic.addEventListener("characteristicvaluechanged", micChanged);
+        await characteristic.startNotifications();
+        const value = await characteristic.readValue();
+        if (micChar === characteristic) showMicValue(value);
+      } catch (err) {
+        if (bleDevice?.gatt.connected) showMic(null, "状態取得失敗");
+        addLog(`Mic: ${err.message || err}`);
+      }
+    }
+
+    function micFailed(reason) {
+      if (!pendingMic) return;
+      // Never infer the mute state from a write. A retry always requests mute.
+      showMic(null, () => t(reason) + " · " + t("ミュート"));
+      micBtn.disabled = false;
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (!rxChar || connectBtn.disabled || micBtn.disabled || ptt) return;
+      micBtn.disabled = true;
+      micBtn.classList.remove("active");
+      localText(micBtn, "切り替え中…");
+      pendingMic = {
+        on: micOn === false,
+        timer: setTimeout(() => micFailed("状態未確認"), 2000)
+      };
+      renderTalk();
+      sendCommand(pendingMic.on ? "MIC 1" : "MIC 0");
+    });
+
+    function sendCommand(cmd) {
+      const channel = rxChar;
+      if (!channel || (connectBtn.disabled && cmd !== "N")) return;
+      if (cmd === "N" || cmd.startsWith("M ")) {
+        // Keep the latest unsent stick position, without dropping stops or button actions.
+        queuedCommands = queuedCommands.filter(item => !item.startsWith("M "));
+      }
+      const prefix = cmd.slice(0, 4);
+      if (prefix === "PIX " || prefix === "VOL " || prefix === "MIC ") {
+        queuedCommands = queuedCommands.filter(item => !item.startsWith(prefix));
+      }
+      if (cmd === "N" && queuedCommands[queuedCommands.length - 1] === "N") return writeDone;
+      // Finish the in-flight GATT operation, then stop recording before other queued work.
+      if (cmd === "PTT 0") queuedCommands.unshift(cmd);
+      else queuedCommands.push(cmd);
+      if (!writer) {
+        // The same characteristic object may be returned on reconnection.
+        writer = { channel };
+        writeDone = flushCommands(writer);
+      }
+      return writeDone;
+    }
+
+    async function writeCommand(current, cmd, settingsGroup) {
+      const { channel } = current;
+      const data = encoder.encode(cmd);
+      const stop = cmd === "N" || cmd === "PTT 0";
+      // Settings must fit in one write. Prefer acknowledgement for stops too.
+      const write = settingsGroup || stop
+        ? channel.writeValueWithResponse || channel.writeValue || channel.writeValueWithoutResponse
+        : channel.writeValueWithoutResponse || channel.writeValueWithResponse || channel.writeValue;
+      for (let retries = 0; ; ++retries) {
+        try {
+          await write.call(channel, data);
+          return;
+        } catch (err) {
+          // A failed write may already have taken effect. Only repeat stop commands.
+          if (!stop || retries >= 2 || writer !== current || !bleDevice?.gatt.connected) throw err;
+          await new Promise(resolve => setTimeout(resolve, 80));
+          if (writer !== current || !bleDevice?.gatt.connected) throw err;
+        }
+      }
+    }
+
+    async function flushCommands(current) {
+      // Wait before removing anything from the queue so a release can still
+      // replace a pending move. The writer prevents new reads until we finish.
+      if (network?.reading) {
+        await network.reading;
+        if (writer !== current) return;
+      }
+      while (queuedCommands.length) {
+        const cmd = queuedCommands.shift();
+        if (cmd.startsWith("READ VOL ")) {
+          const retries = Number(cmd.slice(9));
+          const expected = lastSentVolume;
+          let data;
+          try { data = await volumeChar.readValue(); } catch { /* ignore an unavailable read */ }
+          if (writer !== current) return;
+          if (volumeTimer !== null || queuedCommands.some(item => item.startsWith("VOL "))) continue;
+          if (data?.byteLength === 1 && data.getUint8(0) <= 100 && data.getUint8(0) !== expected) {
+            if (retries) verifyVolume(retries - 1);
+            else {
+              lastSentVolume = data.getUint8(0);
+              showVolume(lastSentVolume);
+              notify("音量未反映");
+            }
+          }
+          continue;
+        }
+        if (cmd === "READ MIC") {
+          const session = ptt;
+          if (!session || !["starting", "ending"].includes(session.phase)) continue;
+          const phase = session.phase;
+          let value;
+          try { value = await micChar.readValue(); } catch { /* handled as unconfirmed */ }
+          if (writer !== current) return;
+          if (ptt === session && phase === session.phase) showMicValue(value, true);
+          continue;
+        }
+        const micRequest = pendingMic;
+        const talkRequest = ptt;
+        const trimRequest = pendingTrim;
+        const group = settingsFor(cmd);
+        const pending = group && group.sequence !== null ? { sequence: group.sequence } : null;
+        if (group) group.pending = pending;
+        try {
+          await writeCommand(current, cmd, group);
+          if (writer !== current) return;
+          // Give the robot a full notification interval even after queue congestion.
+          if (cmd === "PTT 0" && ptt === talkRequest && ptt?.phase === "ending") watchTalk(ptt);
+          if (group) sentSettings(group, pending);
+          if (cmd.startsWith("PIX ")) lastSentMode = cmd.slice(4);
+          if (cmd.startsWith("VOL ")) {
+            lastSentVolume = Number(cmd.slice(4));
+            verifyVolume();
+          }
+        } catch (err) {
+          if (writer !== current) return;
+          if (group) {
+            // A browser error can include the entire write, including passwords or URL tokens.
+            if (pending !== group.pending) continue;
+            clearPendingSave(group);
+            showSettings(group, true, "設定の送信に失敗しました。BLE 接続を確認して再度お試しください。", true);
+            continue;
+          }
+          if (cmd === "PTT 1") endTalk();
+          if (cmd === "PTT 0" && ptt === talkRequest && ptt?.phase === "ending") talkFailed();
+          if (cmd === "N") notify("停止命令の送信に失敗しました。");
+          if (cmd.startsWith("MIC ") && micRequest === pendingMic) micFailed("送信失敗");
+          if (cmd.startsWith("TRIM ") && trimRequest === pendingTrim) {
+            showTrim("failed", null, "送信に失敗しました。補正値を再取得してください。");
+          }
+          if (cmd.startsWith("PIX ") && !queuedCommands.some(item => item.startsWith("PIX "))) {
+            showLeds(lastSentMode, "送信失敗・再操作してください");
+          }
+          if (cmd.startsWith("VOL ") && volumeTimer === null &&
+              !queuedCommands.some(item => item.startsWith("VOL "))) {
+            showVolume(lastSentVolume, "送信失敗・再操作してください");
+          }
+          addLog(cmd === "N" ? t("停止命令の送信に失敗しました。") :
+            `TX err: ${err.message || err}`);
+        }
+      }
+      writer = null;
+    }
+
+    // Some mobile browsers can miss the disconnect event while Settings is open.
+    function clearConnection(event) {
+      if (!bleDevice) return;
+      const retry = event && !connectBtn.disabled && savedId && savedId === bleDevice.id;
+      targetVerified = false;
+      clearPtt();
+      bleDevice.removeEventListener("gattserverdisconnected", clearConnection);
+      bleDevice = null;
+      rxChar = null;
+      writer = null;
+      writeDone = null;
+      queuedCommands = [];
+      clearDriveInput();
+      if (txChar) txChar.removeEventListener("characteristicvaluechanged", txChanged);
+      txChar = null;
+      trimReady = false;
+      showTrim("idle");
+      ledControls.disabled = true;
+      showLeds("OFF", "未接続");
+      clearTimeout(volumeTimer);
+      volumeTimer = null;
+      volumeChar = null;
+      clearTimeout(volumeCheck);
+      showVolume(null, "未接続");
+      if (micChar) micChar.removeEventListener("characteristicvaluechanged", micChanged);
+      micChar = null;
+      showMic(null, "未接続");
+      if (network) {
+        network.channel.removeEventListener("characteristicvaluechanged", network.changed);
+        clearInterval(network.poll);
+        network = null;
+      }
+      setConnectedUI(false);
+      addLog("Disconnected.");
+      if (retry) reconnectLater();
+    }
+
+    async function disconnect(switching = false) {
+      // Manual disconnect stays disconnected when the tab regains focus.
+      autoPaused = true;
+      clearTimeout(reconnectTimer);
+      if (bleDevice && bleDevice.gatt.connected) {
+        releaseControls();
+        if (switching) sendCommand("N");
+        flushVolume();
+        connectBtn.disabled = true;
+        queuedCommands = queuedCommands.filter(cmd => cmd !== "MIC 1" && !settingsFor(cmd) && !cmd.startsWith("TRIM "));
+        // Give a final stop a chance to complete even when a BLE write stalls.
+        let timer;
+        await Promise.race([writeDone, new Promise(resolve => { timer = setTimeout(resolve, 2000); })]);
+        clearTimeout(timer);
+        if (bleDevice?.gatt.connected) bleDevice.gatt.disconnect();
+        clearConnection();
+        connectBtn.disabled = false;
+        showTarget();
+      }
+    }
+    connectBtn.addEventListener("click", () => bleDevice?.gatt.connected ? disconnect() : connect());
+    chooseDevice.addEventListener("click", () => connect(null, true));
+
+    async function connect(target = null, switching = false) {
+      clearTimeout(reconnectTimer);
+      if (!navigator.bluetooth) {
+        addLog("Web Bluetooth not supported in this browser.");
+        return;
+      }
+      try {
+        connectBtn.disabled = chooseDevice.disabled = true;
+        localText(statusText, "BLE 検索中…");
+        addLog("Scanning for YadokariBot...");
+        const selected = target || await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }, { namePrefix: "Yadokari" }],
+          optionalServices: [SERVICE_UUID]
+        });
+        if (switching && bleDevice?.gatt.connected) {
+          if (selected === bleDevice) return setConnectedUI(true);
+          connectBtn.disabled = false;
+          await disconnect(true);
+          connectBtn.disabled = chooseDevice.disabled = true;
+        }
+        clearConnection();
+        bleDevice = selected;
+        bleDevice.addEventListener("gattserverdisconnected", clearConnection);
+        localText(statusText, "BLE 接続中…");
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        const rx = await service.getCharacteristic(RX_CHAR_UUID);
+        const txNotifications = await connectTx(service);
+        const volume = await readVolume(service);
+        await connectMic(service);
+        if (!bleDevice?.gatt.connected) return clearConnection();
+        await connectNetwork(service);
+        if (!bleDevice?.gatt.connected) return clearConnection();
+        // Keep drafts in this page only, and never carry them over to another robot.
+        const deviceKey = bleDevice.id || bleDevice;
+        if (inputDevice !== deviceKey) clearInputs();
+        inputDevice = deviceKey;
+        const knownDevice = !!micChar || volume.percent !== null || !ledControls.disabled || wifiSettings.sequence !== null;
+        if (target && !knownDevice) throw new Error("Unknown BLE device");
+        targetVerified = knownDevice;
+        autoPaused = false;
+        rxChar = rx;
+        volumeChar = volume.characteristic;
+        lastSentVolume = volume.percent;
+        showVolume(volume.percent, volume.status);
+        setConnectedUI(true);
+        trimReady = knownDevice && txNotifications;
+        if (!trimReady) showTrim("failed", null, "脚の調整には BLE 通知に対応した YadokariBot が必要です。");
+        const message = knownDevice
+          ? () => t("送信先") + "  " + (selected.name || t("名前のない機器（接続先を確認してください）"))
+          : "YadokariBot の機能を確認できないため、設定を送信できません。";
+        for (const group of settings) showSettings(group, knownDevice, message, !knownDevice);
+        addLog(`Connected to ${bleDevice.name || "BLE device"}!`);
+      } catch (err) {
+        if (switching && rxChar && bleDevice?.gatt.connected) return setConnectedUI(true);
+        if (bleDevice?.gatt.connected) bleDevice.gatt.disconnect();
+        clearConnection();
+        if (target) reconnectLater();
+        localText(statusText, err.name === "NotFoundError" ? "BLE 未接続" : "BLE 接続失敗");
+        addLog(`Connect failed: ${err.message || err}`);
+      } finally {
+        connectBtn.disabled = false;
+        showTarget();
+      }
+      requestTrim("GET");
+    }
+
+    // Action buttons
+    document.querySelectorAll(".btn-action").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const { cmd, expression } = btn.dataset;
+        clearDriveInput();
+        addLog(expression ? `Action: ${cmd} + FACE ${expression}` : `Action: ${cmd}`);
+        sendCommand(cmd);
+        // The robot may set a face when handling motion, so apply the preset's face last.
+        if (expression) sendCommand("FACE " + expression);
+      });
+    });
+
+    // Face commands leave the current motion running.
+    document.querySelectorAll(".btn-face").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const face = btn.dataset.face;
+        addLog(face === "neutral" ? "Face: neutral" : `Face (4s): ${face}`);
+        sendCommand(`FACE ${face}`);
+      });
+    });
+
+    // Virtual joystick
+    let activePointerId = null;
+    let curVx = 0;
+    let curOm = 0;
+    let stickTimer = null;
+    const keys = new Set();
+
+    function updateStickVisual(nx, ny) {
+      // Keyboard diagonals use both axes at full speed. Limit only the knob's travel.
+      const radius = stickZone.clientWidth * 0.34 / Math.max(1, Math.hypot(nx, ny));
+      stickKnob.style.transform = `translate(${nx * radius}px, ${ny * radius}px)`;
+      if (byId("swapXY").checked) [nx, ny] = [-ny, -nx];
+      if (byId("flipY").checked) ny = -ny;
+      if (byId("flipX").checked) nx = -nx;
+      curVx = -ny;  // Up is forward (+1)
+      curOm = nx;   // Right is turn right (+1)
+      vxVal.parentElement.style.setProperty("--level", Math.round(Math.abs(curVx) * 100) + "%");
+      omVal.parentElement.style.setProperty("--level", Math.round(Math.abs(curOm) * 100) + "%");
+      vxVal.textContent = curVx.toFixed(2);
+      omVal.textContent = curOm.toFixed(2);
+    }
+
+    function sendStickMove() {
+      const mag = Math.hypot(curVx, curOm);
+      if (mag < 0.08) {
+        sendCommand("N");
+      } else {
+        sendCommand(`M ${curVx.toFixed(2)} ${curOm.toFixed(2)}`);
+      }
+    }
+
+    function holdDrive() {
+      sendStickMove();
+      if (stickTimer === null) stickTimer = setInterval(sendStickMove, 120);
+    }
+
+    function clearDriveInput() {
+      clearInterval(stickTimer);
+      stickTimer = null;
+      keys.clear();
+      const pointerId = activePointerId;
+      activePointerId = null;
+      if (pointerId !== null && stickZone.hasPointerCapture(pointerId)) {
+        stickZone.releasePointerCapture(pointerId);
+      }
+      updateStickVisual(0, 0);
+    }
+
+    function stopDrive() {
+      if (stickTimer === null) return;
+      clearDriveInput();
+      sendCommand("N");
+    }
+
+    function handlePointer(e) {
+      const rect = stickZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.34;
+      let dx = (e.clientX - cx) / maxR;
+      let dy = (e.clientY - cy) / maxR;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1) {
+        dx /= dist;
+        dy /= dist;
+      }
+      updateStickVisual(dx, dy);
+    }
+
+    stickZone.addEventListener("pointerdown", (e) => {
+      if (ptt || drawer.open || !rxChar || connectBtn.disabled || e.button !== 0 || activePointerId !== null || keys.size) return;
+      activePointerId = e.pointerId;
+      stickZone.setPointerCapture(e.pointerId);
+      handlePointer(e);
+      holdDrive();
+    });
+
+    stickZone.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== activePointerId) return;
+      handlePointer(e);
+    });
+
+    function releaseStick(e) {
+      if (e.pointerId !== activePointerId) return;
+      stopDrive();
+    }
+
+    stickZone.addEventListener("pointerup", releaseStick);
+    stickZone.addEventListener("pointercancel", releaseStick);
+    stickZone.addEventListener("lostpointercapture", releaseStick);
+    window.addEventListener("blur", releaseControls);
+    window.addEventListener("pagehide", () => {
+      releaseControls();
+      clearInputs();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) releaseControls();
+      else if (rxChar && !bleDevice?.gatt.connected) clearConnection();
+      else if (rxChar) refreshNetwork();
+      else recallTarget();
+    });
+
+    // Keyboard WASD control for desktop Chrome
+    function updateKeyboardMove() {
+      let vx = 0;
+      let om = 0;
+      if (keys.has("w") || keys.has("arrowup")) vx += 1;
+      if (keys.has("s") || keys.has("arrowdown")) vx -= 1;
+      if (keys.has("a") || keys.has("arrowleft")) om -= 1;
+      if (keys.has("d") || keys.has("arrowright")) om += 1;
+      updateStickVisual(om, -vx);
+      holdDrive();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!rxChar || connectBtn.disabled || e.ctrlKey || e.metaKey || e.altKey || drawer.open) return;
+      if (e.isComposing || e.target === wifiSsid || e.target === wifiPass || e.target === wsUrl) return;
+      const k = e.key.toLowerCase();
+      if (k === "escape") {
+        endTalk();
+        if (!e.repeat) byId("stopBtn").click();
+        return;
+      }
+      if (k === "b" || (e.target === pttBtn && (k === " " || k === "enter"))) {
+        e.preventDefault();
+        if (!e.repeat) beginTalk(k);
+        return;
+      }
+      if (ptt || activePointerId !== null || (mobile?.matches && app.dataset.tab !== "drive")) return;
+      if (e.target === volumeSlider && k.startsWith("arrow")) return;
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        e.preventDefault();
+        if (!e.repeat && !keys.has(k)) {
+          keys.add(k);
+          updateKeyboardMove();
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (ptt?.source === k) endTalk();
+      if (keys.delete(k)) {
+        e.preventDefault();
+        if (keys.size) updateKeyboardMove();
+        else stopDrive();
+      }
+    });
+    const mobile = window.matchMedia?.("(max-width: 919px), (max-width: 1024px) and (max-height: 500px)");
+    indexLabels(app);
+    indexLabels(drawer);
+    const attributes = [];
+    for (const attr of ["aria-label", "placeholder", "title"]) {
+      for (const node of document.querySelectorAll("[" + attr + "]")) {
+        const original = node.getAttribute(attr);
+        if (translations[original]) attributes.push([node, attr, original]);
+      }
+    }
+    language.addEventListener("change", () => {
+      changeLanguage(language.value);
+      preference("lang", language.value);
+    });
+    changeLanguage(preference("lang"));
+    recallTarget();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# Install after requirements.txt for VOICE_MODE=speech.
+piper-tts==1.9.2

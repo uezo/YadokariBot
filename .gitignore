@@ -1,32 +1,21 @@
-# Prerequisites
-*.d
-
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
+.DS_Store
+.pio/
+.vscode/
+*.blend1
+**/secrets.h
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.cache/
+*.db
+*.db-*
+recorded_voices/
+hardware/archive
+/output/
+/result.json
+/examples/server/memories/
+/examples/server/piper_voices/
+/examples/server/tts_cache/
+/examples/server/tts_cache_*/
