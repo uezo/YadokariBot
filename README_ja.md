@@ -8,7 +8,7 @@
 
 [紹介動画を見る（48秒）](hardware/renders/yadokari-bot-promo-shell-ja.mp4)
 
-<!-- GitHub で hardware/renders/yadokari-bot-promo-shell-ja.mp4（48秒）を添付し、この行を添付 URL だけの1行に置き換えます。 -->
+https://github.com/user-attachments/assets/1924e6c2-6862-48aa-b7c4-1918a3b4880c
 
 ## ✨ 特徴
 
@@ -61,7 +61,7 @@ LED を使う場合は、クラウンを光の通るクリア素材で印刷す�
 
 印刷設定やケーブルの通し方、コネクターの向きは[組み立てガイド](hardware/README_ja.md)で確認できます。
 
-<!-- GitHub で hardware/renders/yadokari-bot-assembly.mp4 を添付してプレイヤー表示にする場合は、この行を添付 URL だけの1行に置き換えます。 -->
+https://github.com/user-attachments/assets/b4c13dff-6dcf-49ce-bb2f-ca24041f28aa
 
 ![配線図](hardware/renders/yadokari-bot-wiring.png)
 

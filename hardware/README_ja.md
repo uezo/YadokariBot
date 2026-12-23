@@ -31,6 +31,8 @@
 
 [組み立て動画（1分28秒）](renders/yadokari-bot-assembly.mp4) ・ [配線図](renders/yadokari-bot-wiring.png)
 
+https://github.com/user-attachments/assets/b4c13dff-6dcf-49ce-bb2f-ca24041f28aa
+
 **配線がすべて終わるまで、サーボドライバー（U222）は本体の外に置きます。**
 
 USB と電池を外して作業します。窓や柱の周囲に残ったサポートを取り除きます。ハサミのある側が正面です。
@@ -76,6 +78,8 @@ FS0307 の付属ねじをサーボ1個につき短いもの1本、長いもの2�
 ## LEDと電池を追加する
 
 [取り付け動画（1分16秒）](renders/yadokari-bot-options.mp4)
+
+https://github.com/user-attachments/assets/9a0c8077-cb88-4826-bc8e-44bb49c20186
 
 **配線を変える前に USB と電池を外します。** CH7 から給電する場合は、先に[電源ガイド](../docs/power_ja.md#電源をつなぐ前に)を確認してください。CH7 給電はこの機体独自の配線で、[メーカー指定の入力](https://docs.m5stack.com/ja/unit/Unit_8Servos2-I2C)とは異なります。U222 の DC ジャックは空け、PowerBoost の出力をつないでいる間は Atom の USB-C にも給電しません。
 

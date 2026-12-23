@@ -8,7 +8,7 @@ A palm-sized hermit crab robot that walks on four legs and wears a paper cup as 
 
 [Watch the 48-second video](hardware/renders/yadokari-bot-promo-shell-en.mp4)
 
-<!-- On GitHub, attach hardware/renders/yadokari-bot-promo-shell-en.mp4 (48 s) and replace this comment with the attachment URL on its own line. -->
+https://github.com/user-attachments/assets/58d83a43-7c91-4c27-a944-04e549a3bf8a
 
 ## ✨ Features
 
@@ -61,7 +61,7 @@ Follow the [assembly video (1:28)](hardware/renders/yadokari-bot-assembly-en.mp4
 
 See the [assembly guide](hardware/README.md) for print settings, cable routing and connector orientation.
 
-<!-- On GitHub, attach hardware/renders/yadokari-bot-assembly-en.mp4 and replace this comment with the attachment URL on its own line to embed an inline player. -->
+https://github.com/user-attachments/assets/654ee5ed-4ee1-45df-b60d-2bda238f3fe1
 
 ![Wiring diagram](hardware/renders/yadokari-bot-wiring-en.png)
 

@@ -31,6 +31,8 @@ The 3MF uses a Bambu Lab A1 mini with a 0.4 mm nozzle, Bambu PLA Matte, a 0.20 m
 
 [Assembly video (1:28)](renders/yadokari-bot-assembly-en.mp4) · [Wiring diagram](renders/yadokari-bot-wiring-en.png)
 
+https://github.com/user-attachments/assets/654ee5ed-4ee1-45df-b60d-2bda238f3fe1
+
 **Keep the U222 servo driver outside the body until all cables are connected.**
 
 Disconnect USB and the battery. Remove all support material from the windows and around the posts. The claws mark the front.
@@ -76,6 +78,8 @@ Continue with the [first walk](../README.md#3-get-walking) and [leg calibration]
 ## Add the LED strip and battery
 
 [Installation video (1:16)](renders/yadokari-bot-options-en.mp4)
+
+https://github.com/user-attachments/assets/271d9944-5f5b-4e51-974d-08f34ce8f200
 
 **Disconnect USB and the battery before changing any wiring.** Read the [power guide](../docs/power.md#before-connecting-power) before using CH7. This project uses CH7 for power, outside [M5Stack’s specified input](https://docs.m5stack.com/en/unit/Unit_8Servos2-I2C). Leave the U222 DC jack empty. Keep the Atom’s USB-C unplugged while the PowerBoost output is connected.
 
