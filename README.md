@@ -24,7 +24,7 @@ Let’s get the base build walking. Your computer supplies power over USB and st
 
 | Role | Part | Qty |
 | --- | --- | ---: |
-| Brain | [M5Stack AtomS3R Cam](https://shop.m5stack.com/products/atoms3r-camera-kit) (C126-CAM) | 1 |
+| Brain | Choose one M5Stack controller<br>[AtomS3R](https://shop.m5stack.com/products/atoms3r-dev-kit) (C126 or [C126-V1B](https://shop.m5stack.com/products/atoms3r-dev-kit-with-0-85-inch-screen-8mb-psram-v1b))<br>[AtomS3R Ext](https://shop.m5stack.com/products/atoms3r-proto-kit-without-screen) (C126-EXT)<br>[AtomS3R Cam](https://shop.m5stack.com/products/atoms3r-camera-kit) (C126-CAM) **tested on YadokariBot** | 1 |
 | Eyes | [Unit Glass2](https://shop.m5stack.com/products/glass-2-unit-w-1-51inch-transparent-oled) (U158-B) | 1 |
 | Servo driver | [Unit 8Servos2-I2C](https://shop.m5stack.com/products/8-channel-servo2-i2c-unit-stm32g031) (U222) | 1 |
 | Legs | [FEETECH FS0307](https://www.pololu.com/product/3420) servo | 4 |
@@ -90,7 +90,7 @@ The base build is fun on its own, and you can add parts to make the shell glow o
 
 | Feature | Parts and prices | Estimate |
 | --- | --- | ---: |
-| Base build | Atom \$19.95, Glass2 \$21.50, U222 \$12.95 and four servos for \$39.80 | \$94 |
+| Base build | AtomS3R Cam \$19.95, Glass2 \$21.50, U222 \$12.95 and four servos for \$39.80 | \$94 |
 | [Battery power](#-battery-power) | [DTP673450-2P(PHR)](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6APF) (2400 mAh) \$21.81 and [PowerBoost 1000C](https://www.adafruit.com/product/2465) \$19.95 | +\$42 |
 | [Voice interaction](#-voice-interaction) | [Atomic Echo Base](https://shop.m5stack.com/products/atomic-echo-base-with-microphone-and-speaker) (A149) \$5.95, Wi-Fi and an AIAvatarKit server | +\$6 |
 | [LED lighting](#-led-lighting) | [Unit RGB LED](https://shop.m5stack.com/products/sk6812-rgb-led-flex-strip) (A035, 10 cm, 15 LEDs) \$4.95 and an adapter cable | +\$5 |

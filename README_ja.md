@@ -24,7 +24,7 @@ https://github.com/user-attachments/assets/1924e6c2-6862-48aa-b7c4-1918a3b4880c
 
 | 役割 | 部品 | 数 |
 | --- | --- | ---: |
-| 頭脳 | [M5Stack AtomS3R Cam](https://shop.m5stack.com/products/atoms3r-camera-kit)（C126-CAM） | 1 |
+| 頭脳 | M5Stack の以下のいずれか<br>[AtomS3R](https://shop.m5stack.com/products/atoms3r-dev-kit)（C126 または [C126-V1B](https://shop.m5stack.com/products/atoms3r-dev-kit-with-0-85-inch-screen-8mb-psram-v1b)）<br>[AtomS3R Ext](https://shop.m5stack.com/products/atoms3r-proto-kit-without-screen)（C126-EXT）<br>[AtomS3R Cam](https://shop.m5stack.com/products/atoms3r-camera-kit)（C126-CAM）**実機確認済み** | 1 |
 | 目 | [Unit Glass2](https://shop.m5stack.com/products/glass-2-unit-w-1-51inch-transparent-oled)（U158-B） | 1 |
 | 脚の制御 | [Unit 8Servos2-I2C](https://shop.m5stack.com/products/8-channel-servo2-i2c-unit-stm32g031)（U222） | 1 |
 | 脚 | [FEETECH FS0307](https://www.pololu.com/product/3420) サーボ | 4 |
@@ -90,7 +90,7 @@ https://github.com/user-attachments/assets/b4c13dff-6dcf-49ce-bb2f-ca24041f28aa
 
 | 機能 | 部品と価格 | 目安 |
 | --- | --- | ---: |
-| 基本構成 | Atom \$19.95、Glass2 \$21.50、U222 \$12.95、サーボ 4個で \$39.80 | \$94 |
+| 基本構成 | AtomS3R Cam \$19.95、Glass2 \$21.50、U222 \$12.95、サーボ 4個で \$39.80 | \$94 |
 | [バッテリー駆動](#-バッテリー駆動) | [DTP673450-2P(PHR)](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6APF)（2400 mAh）\$21.81 と [PowerBoost 1000C](https://www.adafruit.com/product/2465) \$19.95 | +\$42 |
 | [音声対話](#-音声対話) | [Atomic Echo Base](https://shop.m5stack.com/products/atomic-echo-base-with-microphone-and-speaker)（A149）\$5.95、Wi-Fi、AIAvatarKit サーバー | +\$6 |
 | [LEDライトアップ](#-ledライトアップ) | [Unit RGB LED](https://shop.m5stack.com/products/sk6812-rgb-led-flex-strip)（A035、10 cm・15灯）\$4.95 と変換ケーブル | +\$5 |
