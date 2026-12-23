@@ -6,10 +6,6 @@
 
 A palm-sized hermit crab robot that walks on four legs and wears a paper cup as its shell. All 3D files and firmware are open source.
 
-[Watch the 48-second video](hardware/renders/yadokari-bot-promo-shell-en.mp4)
-
-<!-- On GitHub, attach hardware/renders/yadokari-bot-promo-shell-en.mp4 (48 s) and replace this comment with the attachment URL on its own line. -->
-
 ## ✨ Features
 
 - 🐾 **Walks on four legs** — Moves forward, backward and turns left or right. Each leg has its own servo, so it can also wave, sit and strike poses.
@@ -17,6 +13,8 @@ A palm-sized hermit crab robot that walks on four legs and wears a paper cup as 
 - 😊 **Expressive eyes and gestures** — Its eyes glance around and blink. Cradle it in your palm and it wiggles its front legs.
 - 🛠️ **No-solder assembly** — The base build uses off-the-shelf modules, 3D-printed parts, screws and plug-in cables.
 - 🧩 **Easy to expand** — Add shell lighting or voice interaction later. You can also wire up a touch sensor and program it to smile when petted.
+
+https://github.com/user-attachments/assets/58d83a43-7c91-4c27-a944-04e549a3bf8a
 
 ## 🚀 Quick Start
 
@@ -61,7 +59,7 @@ Follow the [assembly video (1:28)](hardware/renders/yadokari-bot-assembly-en.mp4
 
 See the [assembly guide](hardware/README.md) for print settings, cable routing and connector orientation.
 
-<!-- On GitHub, attach hardware/renders/yadokari-bot-assembly-en.mp4 and replace this comment with the attachment URL on its own line to embed an inline player. -->
+https://github.com/user-attachments/assets/654ee5ed-4ee1-45df-b60d-2bda238f3fe1
 
 ![Wiring diagram](hardware/renders/yadokari-bot-wiring-en.png)
 
